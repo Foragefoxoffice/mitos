@@ -42,22 +42,29 @@ const BannerComponent = () => {
         const activeBanners = data.filter(banner => {
           if (!banner.isActive) return false;
           if (banner.platform !== platform) return false;
-          if (banner.targetUser === 'ALL') return true;
 
-          // Handle active trial and trial expired targets
-          if (banner.targetUser === 'ACTIVE_TRIAL') return isTrialActive;
-          if (banner.targetUser === 'TRIAL_EXPIRED') return isTrialExpired;
+          let targets;
+          try {
+            targets = Array.isArray(banner.targetUsers)
+              ? banner.targetUsers
+              : JSON.parse(banner.targetUsers || '["ALL"]');
+          } catch {
+            targets = ['ALL'];
+          }
+
+          if (targets.includes('ALL')) return true;
+          if (targets.includes('ACTIVE_TRIAL') && isTrialActive) return true;
+          if (targets.includes('TRIAL_EXPIRED') && isTrialExpired) return true;
 
           const statusMap = {
             'PREMIUM': 'PREMIUM',
             'TRIAL': 'TRIALED',
             'TRIALED': 'TRIALED',
             'REGISTERED': 'REGISTERED',
-            'SUSPENDED': 'SUSPENDED'
+            'SUSPENDED': 'SUSPENDED',
           };
-
           const myStatus = statusMap[subscriptionStatus] || 'REGISTERED';
-          return banner.targetUser === myStatus;
+          return targets.includes(myStatus);
         });
         setBanners(activeBanners);
       } catch (error) {

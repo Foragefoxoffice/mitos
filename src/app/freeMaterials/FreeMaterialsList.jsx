@@ -53,42 +53,42 @@ const FreeMaterialsList = () => {
         window.open(getFileUrl(item.fileUrl), "_blank");
     };
 
-   const handleDownload = async (item) => {
-    try {
-        setDownloadingId(item.id);
+    const handleDownload = async (item) => {
+        try {
+            setDownloadingId(item.id);
 
-        const fileUrl = getFileUrl(item.fileUrl);
-        const fileName = item.title.replace(/[^a-zA-Z0-9]/g, "_") + ".pdf";
+            const fileUrl = getFileUrl(item.fileUrl);
+            const fileName = item.title.replace(/[^a-zA-Z0-9]/g, "_") + ".pdf";
 
-        // Fetch the file as a blob to prevent browser from opening it
-        const response = await fetch(fileUrl, { mode: "cors" });
-        const blob = await response.blob();
+            // Fetch the file as a blob to prevent browser from opening it
+            const response = await fetch(fileUrl, { mode: "cors" });
+            const blob = await response.blob();
 
-        // Create a download link for the PDF blob
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
+            // Create a download link for the PDF blob
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
 
-        // Trigger download
-        document.body.appendChild(link);
-        link.click();
+            // Trigger download
+            document.body.appendChild(link);
+            link.click();
 
-        // Cleanup
-        link.remove();
-        window.URL.revokeObjectURL(url);
+            // Cleanup
+            link.remove();
+            window.URL.revokeObjectURL(url);
 
-        setTimeout(() => {
+            setTimeout(() => {
+                setDownloadingId(null);
+                setSuccessMessage("File downloaded successfully.");
+                setShowSuccess(true);
+            }, 600);
+
+        } catch (err) {
+            console.error("Download failed:", err);
             setDownloadingId(null);
-            setSuccessMessage("File downloaded successfully.");
-            setShowSuccess(true);
-        }, 600);
-
-    } catch (err) {
-        console.error("Download failed:", err);
-        setDownloadingId(null);
-    }
-};
+        }
+    };
 
     return (
         <div className="min-h-screen ">
