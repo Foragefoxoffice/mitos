@@ -472,6 +472,21 @@ export const validateSubscription = async () => {
   }
 };
 
+// Real, admin-managed plan prices — same endpoint the mobile app already
+// uses, filtered to the WEB platform's prices. Replaces the hardcoded
+// NEET_PLANS.*.price constants that had gone stale against what admins
+// actually configure, and were the direct cause of a real pricing bug
+// (2026-09-06): customers were charged an outdated price with no admin
+// visibility or control. Every checkout must use the priceId this
+// returns — the backend now rejects order creation without one.
+export const fetchSubscriptionPlans = async () => {
+  const { data } = await API.get("/subscription/plans", {
+    params: { platform: "WEB" },
+    headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+  });
+  return data;
+};
+
 // utils/api.js
 export const createRazorpayOrder = async (data) => {
   const res = await API.post(

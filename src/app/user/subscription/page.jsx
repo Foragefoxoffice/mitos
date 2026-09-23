@@ -1,10 +1,8 @@
 import React, { useState } from "react";
 import { Check, Shield, Zap, Clock, AlertCircle } from "lucide-react";
-import { createRazorpayOrder } from "../../../utils/api";
 import { useSubscription } from "../../../contexts/SubscriptionContext";
 import { useNavigate } from "react-router-dom";
 import { PulseLoader } from "react-spinners";
-import { message } from "antd";
 
 const SubscriptionPage = () => {
     const {
@@ -14,9 +12,9 @@ const SubscriptionPage = () => {
         currentPlan,
         isLoading: isSubLoading,
         activateTrial,
-        verifyPayment,
         getDaysRemaining,
         NEET_PLANS,
+        realPrices,
         userData,
     } = useSubscription();
 
@@ -47,76 +45,6 @@ const SubscriptionPage = () => {
         });
     };
 
-    const handleSubscribe = async (planKey) => {
-        const plan = NEET_PLANS[planKey];
-        if (!plan) return;
-
-        setLoading(true);
-
-        try {
-            console.log("🔵 Creating Razorpay order for plan:", planKey);
-            const orderData = await createRazorpayOrder(planKey);
-            console.log("🟢 Order created successfully:", orderData);
-
-            const rzpKey = orderData.key || import.meta.env.VITE_RAZORPAY_KEY_ID;
-            console.log("🔑 Using Razorpay key:", rzpKey);
-
-            const options = {
-                key: rzpKey,                               // Razorpay Key ID
-                amount: orderData.amount,                  // amount in paise from backend
-                currency: "INR",
-                name: "Mitos Learning",
-                description: `Subscription for ${selectedPlan.name}`,
-                image: "https://mitoslearning.com/images/logo/logo.png",
-                order_id: orderData.orderId,               // IMPORTANT (Orders API)
-
-                handler: async function (response) {
-                    console.log("PAYMENT SUCCESS:", response);
-
-                    await verifyPayment({
-                        orderId: response.razorpay_order_id,
-                        paymentId: response.razorpay_payment_id,
-                        signature: response.razorpay_signature,
-                        plan: selectedPlanKey,
-                    });
-
-                    message.success("Payment Successful! 🎉");
-                    setTimeout(() => {
-                        window.location.href = "/user/dashboard";
-                    }, 1000);
-                },
-
-                prefill: {
-                    name: storedUser.name || "",
-                    email: storedUser.email || "",
-                    contact: storedUser.phoneNumber || "",
-                },
-
-                theme: {
-                    color: "#6D3093",
-                },
-            };
-
-
-            console.log("📋 Razorpay options:", options);
-
-            const rzp = new window.Razorpay(options);
-
-            // V2 Error handling
-            rzp.on("payment.failed", function (response) {
-                console.error("❌ Payment failed:", response.error);
-                message.error(`Payment failed: ${response.error.description}`);
-                setLoading(false);
-            });
-
-            console.log("🚀 Opening Razorpay checkout...");
-            rzp.open();
-        } catch (e) {
-            console.error("❌ Payment initiation error:", e);
-            message.error("Payment initiation failed. Please try again.");
-            setLoading(false);
-        }
-    };
 
     const handleStartTrial = async () => {
         setLoading(true);
@@ -251,40 +179,55 @@ const SubscriptionPage = () => {
                 {(isRegistered || isTrialActive) && !isPremium && (
                     <div className="mt-12">
                         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                            {Object.entries(NEET_PLANS).map(([key, plan]) => (
-                                <div key={key} className="bg-white border rounded-2xl shadow-sm p-6 flex flex-col">
-                                    <h3 className="text-lg font-bold">{plan.name}</h3>
-                                    <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+                            {Object.entries(NEET_PLANS).map(([key, plan]) => {
+                                // Real, admin-managed price — plan.price/
+                                // plan.originalPrice above were hardcoded
+                                // constants that had gone stale against
+                                // what's actually configured (see
+                                // SubscriptionContext.jsx's fetchPlans
+                                // comment). Skip rendering a plan with no
+                                // real WEB price configured at all, rather
+                                // than falling back to a fabricated number.
+                                const real = realPrices[key];
+                                if (!real) return null;
 
-                                    <p className="text-4xl font-extrabold mt-4">
-                                        ₹{plan.price}
-                                        <span className="text-base text-gray-400 line-through ml-2">
-                                            ₹{plan.originalPrice}
-                                        </span>
-                                    </p>
+                                return (
+                                    <div key={key} className="bg-white border rounded-2xl shadow-sm p-6 flex flex-col">
+                                        <h3 className="text-lg font-bold">{plan.name}</h3>
+                                        <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+
+                                        <p className="text-4xl font-extrabold mt-4">
+                                            ₹{real.price}
+                                            {real.originalPrice > real.price && (
+                                                <span className="text-base text-gray-400 line-through ml-2">
+                                                    ₹{real.originalPrice}
+                                                </span>
+                                            )}
+                                        </p>
 
 
 
-                                    <button
-                                        onClick={() => {
-                                            // if (isTrialActive) {
-                                            //     alert("Please wait to complete your trial period.");
-                                            //     return;
-                                            // }
-                                            // if (isRegistered && !hasUsedTrial && !isTrialActive) {
-                                            //     alert("Please try or click the trial option.");
-                                            //     return;
-                                            // }
-                                            localStorage.setItem('selectedPlan', key);
-                                            navigate(`/user/checkout?plan=${key}`);
-                                        }}
-                                        disabled={loading}
-                                        className="mt-6 w-full py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-                                    >
-                                        Continue to Checkout
-                                    </button>
-                                </div>
-                            ))}
+                                        <button
+                                            onClick={() => {
+                                                // if (isTrialActive) {
+                                                //     alert("Please wait to complete your trial period.");
+                                                //     return;
+                                                // }
+                                                // if (isRegistered && !hasUsedTrial && !isTrialActive) {
+                                                //     alert("Please try or click the trial option.");
+                                                //     return;
+                                                // }
+                                                localStorage.setItem('selectedPlan', key);
+                                                navigate(`/user/checkout?plan=${key}`);
+                                            }}
+                                            disabled={loading}
+                                            className="mt-6 w-full py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                                        >
+                                            Continue to Checkout
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 )}

@@ -1,5 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { validateSubscription, startFreeTrial as startTrialAPI, verifyRazorpayPayment as verifyRazorpayPaymentAPI, getMe } from '../utils/api';
+import { validateSubscription, startFreeTrial as startTrialAPI, verifyRazorpayPayment as verifyRazorpayPaymentAPI, getMe, fetchSubscriptionPlans } from '../utils/api';
 import { useNavigate } from "react-router-dom";
 
 const SubscriptionContext = createContext();
@@ -64,6 +64,43 @@ export const SubscriptionProvider = ({ children }) => {
     const [trialEndsAt, setTrialEndsAt] = useState(null);
     const [currentPlan, setCurrentPlan] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    // Real, admin-managed prices — keyed by plan code (NEET_2026 etc.) so
+    // pages can merge them with NEET_PLANS' marketing copy (name,
+    // description, features) below. Fixes a real pricing bug (2026-09-06):
+    // this website was charging (and displaying) the hardcoded
+    // NEET_PLANS.*.price constants, which had gone stale against what
+    // admins actually configure in the NEET Plans panel — customers were
+    // charged an outdated price with no admin visibility or control.
+    const [realPrices, setRealPrices] = useState({});
+    const [plansLoading, setPlansLoading] = useState(true);
+
+    const fetchPlans = async () => {
+        try {
+            setPlansLoading(true);
+            const plans = await fetchSubscriptionPlans();
+            const map = {};
+            for (const plan of plans || []) {
+                const webPrice = (plan.prices || []).find((p) => p.platform === "WEB");
+                if (!webPrice) continue;
+                map[plan.code] = {
+                    priceId: webPrice.id,
+                    price: webPrice.finalPrice ?? webPrice.price,
+                    originalPrice: webPrice.mrp ?? webPrice.originalPrice ?? webPrice.finalPrice ?? webPrice.price,
+                    expiresAt: plan.expiresAt,
+                };
+            }
+            setRealPrices(map);
+        } catch (error) {
+            console.error('Failed to fetch subscription plans:', error);
+        } finally {
+            setPlansLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchPlans();
+    }, []);
 
     // ✅ NEW: User data state (centralized)
     const [userData, setUserData] = useState(() => {
@@ -235,6 +272,8 @@ export const SubscriptionProvider = ({ children }) => {
                 verifyPayment,
                 getDaysRemaining,
                 NEET_PLANS,
+                realPrices,
+                plansLoading,
             }}
         >
             {children}

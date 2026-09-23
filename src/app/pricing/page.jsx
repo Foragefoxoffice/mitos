@@ -1,41 +1,34 @@
 import React from "react";
 import { Check, Shield, ArrowRight, Copy, CheckCircle2, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 
-// Import NEET_PLANS from SubscriptionContext
+// Marketing copy only (name/description) — real prices come from
+// realPrices below. This page used to have its own fourth independent
+// hardcoded copy of plan prices (NEET_2027: 3599), stale against what's
+// actually configured in the admin panel — the same bug already fixed in
+// SubscriptionContext.jsx/checkout/page.jsx/subscription/page.jsx
+// (2026-09-06). Nobody is charged from this page directly, but it was
+// still advertising an outdated price to prospective customers.
 const NEET_PLANS = {
     NEET_2026: {
-        id: 'neet_2026_plan',
         name: 'NEET 2026 Plan',
-        price: 1399,
-        originalPrice: 2499,
-        expiryDate: new Date('2026-06-01'),
         description: 'Access until June 1, 2026',
-
     },
     NEET_2027: {
-        id: 'neet_2027_plan',
         name: 'NEET 2027 Plan',
-        price: 3599,
-        originalPrice: 4999,
-        expiryDate: new Date('2027-06-01'),
         description: 'Access until June 1, 2027',
-
     },
     NEET_2028: {
-        id: 'neet_2028_plan',
         name: 'NEET 2028 Plan',
-        price: 6299,
-        originalPrice: 7999,
-        expiryDate: new Date('2028-06-01'),
         description: 'Access until June 1, 2028',
-
     },
 };
 
 const PricingPage = () => {
     const navigate = useNavigate();
     const [copied, setCopied] = React.useState(false);
+    const { realPrices, plansLoading } = useSubscription();
 
     const handlePlanClick = () => {
         // Navigate to login page when user clicks on any plan
@@ -156,50 +149,63 @@ const PricingPage = () => {
                             Our Plans
                         </h2>
 
-                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                            {Object.entries(NEET_PLANS).map(([key, plan], index) => (
-                                <div
-                                    key={key}
-                                    className={`bg-white border-2 rounded-3xl shadow-lg p-8 flex flex-col transform transition-all duration-300 hover:scale-105 hover:shadow-2xl ${index === 1 ? 'border-[#6D3093] relative' : 'border-gray-200'
-                                        }`}
-                                >
-                                    {/* Popular Badge */}
-                                    {index === 1 && (
-                                        <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                                            <span className="bg-[#6D3093] text-white px-4 py-1 rounded-full text-sm font-semibold">
-                                                Most Popular
-                                            </span>
+                        {plansLoading ? (
+                            <p className="text-center text-gray-500">Loading current prices…</p>
+                        ) : (
+                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                                {Object.entries(NEET_PLANS).map(([key, plan], index) => {
+                                    const real = realPrices[key];
+                                    if (!real) return null;
+
+                                    return (
+                                        <div
+                                            key={key}
+                                            className={`bg-white border-2 rounded-3xl shadow-lg p-8 flex flex-col transform transition-all duration-300 hover:scale-105 hover:shadow-2xl ${index === 1 ? 'border-[#6D3093] relative' : 'border-gray-200'
+                                                }`}
+                                        >
+                                            {/* Popular Badge */}
+                                            {index === 1 && (
+                                                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                                                    <span className="bg-[#6D3093] text-white px-4 py-1 rounded-full text-sm font-semibold">
+                                                        Most Popular
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            <div className="text-center mb-6">
+                                                <h3 className="text-2xl font-bold text-gray-900 mb-2">{plan.name}</h3>
+                                                <p className="text-sm text-gray-500">{plan.description}</p>
+                                            </div>
+
+                                            <div className="text-center mb-6">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <span className="text-5xl font-extrabold text-gray-900">₹{real.price}</span>
+                                                </div>
+                                                {real.originalPrice > real.price && (
+                                                    <>
+                                                        <span className="text-lg text-gray-400 line-through">₹{real.originalPrice}</span>
+                                                        <p className="text-sm text-green-600 font-semibold mt-1">
+                                                            Save ₹{real.originalPrice - real.price}
+                                                        </p>
+                                                    </>
+                                                )}
+                                            </div>
+
+                                            <button
+                                                onClick={handlePlanClick}
+                                                className={`w-full py-3 px-6 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all duration-200 ${index === 1
+                                                    ? 'bg-[#6D3093] text-white hover:bg-[#5a2678] shadow-md hover:shadow-lg'
+                                                    : 'bg-gray-100 text-gray-900 hover:bg-gray-200'
+                                                    }`}
+                                            >
+                                                Get Started
+                                                <ArrowRight className="w-5 h-5" />
+                                            </button>
                                         </div>
-                                    )}
-
-                                    <div className="text-center mb-6">
-                                        <h3 className="text-2xl font-bold text-gray-900 mb-2">{plan.name}</h3>
-                                        <p className="text-sm text-gray-500">{plan.description}</p>
-                                    </div>
-
-                                    <div className="text-center mb-6">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <span className="text-5xl font-extrabold text-gray-900">₹{plan.price}</span>
-                                        </div>
-                                        <span className="text-lg text-gray-400 line-through">₹{plan.originalPrice}</span>
-                                        <p className="text-sm text-green-600 font-semibold mt-1">
-                                            Save ₹{plan.originalPrice - plan.price}
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        onClick={handlePlanClick}
-                                        className={`w-full py-3 px-6 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all duration-200 ${index === 1
-                                            ? 'bg-[#6D3093] text-white hover:bg-[#5a2678] shadow-md hover:shadow-lg'
-                                            : 'bg-gray-100 text-gray-900 hover:bg-gray-200'
-                                            }`}
-                                    >
-                                        Get Started
-                                        <ArrowRight className="w-5 h-5" />
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
 
 

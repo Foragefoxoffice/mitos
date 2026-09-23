@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Tag, AlertCircle, Loader } from "lucide-react";
 import { message } from "antd";
 import {
@@ -6,12 +6,7 @@ import {
     createRazorpayOrder,
     verifyRazorpayPayment,
 } from "../../../utils/api";
-
-const PLAN_PRICE = {
-    NEET_2026: 1399,
-    NEET_2027: 3599,
-    NEET_2028: 6299,
-};
+import { useSubscription } from "../../../contexts/SubscriptionContext";
 
 const CheckoutPage = () => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -22,29 +17,41 @@ const CheckoutPage = () => {
 
     const storedUser = JSON.parse(localStorage.getItem("user")) || {};
 
+    // Real, admin-managed price — the hardcoded PLAN_PRICE map this used
+    // to read from (NEET_2027: 3599) had gone stale against what's
+    // actually configured, and was the direct cause of a real pricing
+    // bug (2026-09-06): a customer was charged ₹3599 (via a coupon
+    // discount off that stale number) when the real current price was
+    // ₹1049. priceId is required by the backend now — no more silent
+    // fallback to a number nobody's kept in sync.
+    const { realPrices, plansLoading } = useSubscription();
+    const realPlan = realPrices[selectedPlanKey];
+    const originalPrice = realPlan?.price;
+    const priceId = realPlan?.priceId;
+
     const [couponCode, setCouponCode] = useState("");
     const [couponData, setCouponData] = useState(null);
     const [couponError, setCouponError] = useState("");
     const [isApplying, setIsApplying] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
 
-    const originalPrice = PLAN_PRICE[selectedPlanKey];
     const discount = couponData?.discountAmount || 0;
     const finalPrice = couponData?.finalAmount || originalPrice;
 
     /* =============================
        APPLY COUPON
     ============================== */
-    const handleApplyCoupon = async () => {
-        if (!couponCode) return;
+    const applyCoupon = async (code) => {
+        if (!code) return;
 
         setIsApplying(true);
         setCouponError("");
 
         try {
             const res = await validateCoupon({
-                code: couponCode,
+                code,
                 plan: selectedPlanKey,
+                planPrice: originalPrice,
             });
 
             setCouponData(res);
@@ -56,6 +63,18 @@ const CheckoutPage = () => {
             setIsApplying(false);
         }
     };
+
+    const handleApplyCoupon = () => applyCoupon(couponCode);
+
+    // A campaign/AI-shared checkout link can carry ?coupon=CODE so the
+    // customer doesn't have to type it in manually — auto-apply it once
+    // the real plan price (needed for validation) has finished loading.
+    useEffect(() => {
+        if (plansLoading || !originalPrice || couponData) return;
+        const prefillCoupon = urlParams.get("coupon");
+        if (prefillCoupon) applyCoupon(prefillCoupon);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [plansLoading, originalPrice]);
 
     const handleRemoveCoupon = () => {
         setCouponData(null);
@@ -77,6 +96,11 @@ const CheckoutPage = () => {
         });
 
     const handleProceedToPayment = async () => {
+        if (!priceId) {
+            message.error("This plan isn't available for purchase right now. Please try again shortly.");
+            return;
+        }
+
         setIsProcessing(true);
 
         const loaded = await loadRazorpay();
@@ -89,6 +113,7 @@ const CheckoutPage = () => {
         try {
             const orderData = await createRazorpayOrder({
                 plan: selectedPlanKey,
+                priceId,
                 coupon: couponData?.code || null,
             });
 
@@ -221,31 +246,37 @@ const CheckoutPage = () => {
                         <div className="bg-white rounded-xl shadow-sm p-6 sticky top-6">
                             <h2 className="text-xl font-bold mb-4">Price Summary</h2>
 
-                            <div className="space-y-3 mb-4">
-                                <div className="flex justify-between">
-                                    <span>Plan Price</span>
-                                    <span>₹{originalPrice}</span>
-                                </div>
-
-                                {discount > 0 && (
-                                    <div className="flex justify-between text-green-600">
-                                        <span>Coupon Discount</span>
-                                        <span>-₹{discount}</span>
+                            {plansLoading ? (
+                                <p className="text-gray-500 text-sm mb-4">Loading current price…</p>
+                            ) : !priceId ? (
+                                <p className="text-red-600 text-sm mb-4">This plan isn't available right now.</p>
+                            ) : (
+                                <div className="space-y-3 mb-4">
+                                    <div className="flex justify-between">
+                                        <span>Plan Price</span>
+                                        <span>₹{originalPrice}</span>
                                     </div>
-                                )}
 
-                                <div className="border-t pt-3 flex justify-between font-bold">
-                                    <span>Total</span>
-                                    <span className="text-purple-600 text-xl">
-                                        ₹{finalPrice}
-                                    </span>
+                                    {discount > 0 && (
+                                        <div className="flex justify-between text-green-600">
+                                            <span>Coupon Discount</span>
+                                            <span>-₹{discount}</span>
+                                        </div>
+                                    )}
+
+                                    <div className="border-t pt-3 flex justify-between font-bold">
+                                        <span>Total</span>
+                                        <span className="text-purple-600 text-xl">
+                                            ₹{finalPrice}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             <button
                                 onClick={handleProceedToPayment}
-                                disabled={isProcessing}
-                                className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg"
+                                disabled={isProcessing || plansLoading || !priceId}
+                                className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg disabled:opacity-50"
                             >
                                 {isProcessing ? "Processing..." : "Proceed to Payment"}
                             </button>
