@@ -6,6 +6,7 @@ import {
 } from "react-icons/hi2";
 import { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { logout } from "../utils/api";
 
 const UserDropdown = ({ user }) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
@@ -30,16 +31,13 @@ const UserDropdown = ({ user }) => {
     };
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("role");
-    localStorage.removeItem("refreshToken");
-    navigate("/", { replace: true });
-  };
+  // Shared logout: clears every auth key, timer and header (utils/api.js).
+  const handleLogout = () => logout();
 
   const handleProfileClick = () => {
-    navigate("/user/faq/profile");
+    const account = user?.email || user?.phoneNumber || "";
+    const body = `Hi Mitos Learning Team,\n\nI need help with:\n\n\n---\nAccount: ${account}`;
+    window.location.href = `mailto:support@mitoslearning.in?subject=${encodeURIComponent("Help Request")}&body=${encodeURIComponent(body)}`;
     setIsPopupOpen(false);
   };
 

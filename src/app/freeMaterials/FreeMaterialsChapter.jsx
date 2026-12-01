@@ -34,12 +34,13 @@ const FreeMaterialsChapter = () => {
         loadChapters();
     }, [subjectId]);
 
+    // Brand shades (theme tokens) for chapter card accents
     const colors = [
-        { bg: "from-blue-500 to-cyan-500" },
-        { bg: "from-purple-500 to-pink-500" },
-        { bg: "from-indigo-500 to-blue-500" },
-        { bg: "from-emerald-500 to-teal-500" },
-        { bg: "from-orange-500 to-red-500" },
+        { bg: "from-primary to-primary-muted" },
+        { bg: "from-primary-muted to-primary" },
+        { bg: "from-primary to-primary-hover" },
+        { bg: "from-primary-hover to-primary-muted" },
+        { bg: "from-primary-muted to-primary-hover" },
     ];
 
     return (
@@ -51,13 +52,13 @@ const FreeMaterialsChapter = () => {
                         onClick={() => navigate(-1)}
                         className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200 group"
                     >
-                        <IoArrowBack size={24} className="text-gray-700 group-hover:text-blue-600" />
+                        <IoArrowBack size={24} className="text-gray-700 group-hover:text-primary" />
                     </button>
 
                     <div className="flex-1 ml-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 bg-blue-100 rounded-lg">
-                                <IoBook size={20} className="text-blue-600" />
+                            <div className="p-2 bg-primary-soft rounded-lg">
+                                <IoBook size={20} className="text-primary" />
                             </div>
                             <div>
                                 <h1 className="text-xl md:text-2xl font-bold text-gray-900 truncate">
@@ -69,7 +70,7 @@ const FreeMaterialsChapter = () => {
                     </div>
 
                     {/* Chapter count */}
-                    <div className="ml-4 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-full text-xs md:text-sm font-semibold">
+                    <div className="ml-4 px-3 py-1.5 bg-primary-soft text-primary rounded-full text-xs md:text-sm font-semibold">
                         {chapters.length} Chapters
                     </div>
                 </div>
@@ -80,7 +81,7 @@ const FreeMaterialsChapter = () => {
                 {loading ? (
                     <div className="flex flex-col justify-center items-center py-24">
                         <div className="relative w-16 h-16 mb-4">
-                            <div className="absolute inset-0 border-4 border-blue-200 rounded-full animate-spin border-t-blue-600"></div>
+                            <div className="absolute inset-0 border-4 border-line rounded-full animate-spin border-t-primary"></div>
                         </div>
                         <p className="text-gray-500 font-medium">Loading chapters...</p>
                     </div>
@@ -96,10 +97,10 @@ const FreeMaterialsChapter = () => {
                     <>
                         {/* Title */}
                         <div className="mb-6">
-                            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">
+                            <h2 className="text-xl md:text-2xl font-bold text-ink">
                                 Study Chapters
                             </h2>
-                            <p className="text-gray-600 text-sm md:text-base">
+                            <p className="text-sm text-ink-muted mt-0.5">
                                 Select a chapter to explore materials
                             </p>
                         </div>
@@ -120,7 +121,7 @@ const FreeMaterialsChapter = () => {
                                                 },
                                             })
                                         }
-                                        className="group relative overflow-hidden bg-white rounded-2xl p-5 md:p-6 shadow-md hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-blue-300 text-left"
+                                        className="group relative overflow-hidden bg-white rounded-2xl p-5 md:p-6 shadow-md hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-primary/40 text-left"
                                     >
                                         {/* Hover background animation */}
                                         <div
@@ -139,7 +140,7 @@ const FreeMaterialsChapter = () => {
 
                                             {/* Info */}
                                             <div className="flex-1 ml-4">
-                                                <h3 className="text-lg md:text-xl font-bold text-gray-900 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-blue-600 group-hover:to-indigo-600 transition-all">
+                                                <h3 className="text-lg md:text-xl font-bold text-gray-900 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-primary-muted transition-all">
                                                     {item.name}
                                                 </h3>
                                                 <p className="text-gray-500 text-sm mt-1">
@@ -148,10 +149,10 @@ const FreeMaterialsChapter = () => {
                                             </div>
 
                                             {/* Chevron */}
-                                            <div className="ml-4 p-2 bg-gray-100 group-hover:bg-blue-100 rounded-lg transition-colors hidden sm:block">
+                                            <div className="ml-4 p-2 bg-gray-100 group-hover:bg-primary-soft rounded-lg transition-colors hidden sm:block">
                                                 <IoChevronForward
                                                     size={20}
-                                                    className="text-gray-400 group-hover:text-blue-600 transform group-hover:translate-x-1 transition-all"
+                                                    className="text-gray-400 group-hover:text-primary transform group-hover:translate-x-1 transition-all"
                                                 />
                                             </div>
                                         </div>

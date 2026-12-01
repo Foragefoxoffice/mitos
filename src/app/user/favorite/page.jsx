@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from "react";
+import { useSubscription } from "../../../contexts/SubscriptionContext";
+import PremiumPopup from "../../../components/PremiumPopup";
+import AiChatPanel from "../../../components/ai/AiChatPanel";
+import QuestionAiBar from "../../../components/ai/QuestionAiBar";
+import TermExplanationModal from "../../../components/ai/TermExplanationModal";
+import { useAiDictionaryTerms, termClickHandler } from "../../../components/ai/useAiDictionaryTerms";
+import { useQuestionTranslation } from "../../../components/ai/useQuestionTranslation";
+import { highlightTermsInHtml } from "../../../utils/ai";
 import { useNavigate } from "react-router-dom";
+import { checkFavoriteStatus, fetchTSFavorites, removeFavoriteQuestion, removeTSFavorite } from "../../../utils/api";
 import { MathJax, MathJaxContext } from "better-react-mathjax";
 import {
   FaHeart,
@@ -31,17 +40,29 @@ const FavoriteQuestionCard = ({
   expandedId,
   setExpandedId,
 }) => {
-  const isExpanded = expandedId === question.questionId;
+  const isExpanded = expandedId === question._key;
+  const src = question._source === "ts" ? "test-series" : "mock";
   const [isRemoving, setIsRemoving] = useState(false);
+
+  // AI (answer is shown here, so keywords are fine) — only for the open card.
+  const qid = isExpanded ? question.questionId : null;
+  const { language, setLanguage, translation, loading: translating } = useQuestionTranslation(qid, src);
+  const { terms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } = useAiDictionaryTerms(qid, src, language);
+  const { isPremium } = useSubscription() || {};
+  const [aiChatOpen, setAiChatOpen] = useState(false);
+  const [aiPremiumPopup, setAiPremiumPopup] = useState(false);
+  const onTermClick = termClickHandler({ isPremium, openTerm, onPremiumBlocked: () => setAiPremiumPopup(true) });
+  const tr = (text, field) => (translation && translation[field] ? translation[field] : text);
+  const q = question.question;
 
   const handleRemove = async () => {
     setIsRemoving(true);
-    await onRemove(question.questionId);
+    await onRemove(question);
     setIsRemoving(false);
   };
 
   const toggleExpand = () => {
-    setExpandedId(isExpanded ? null : question.questionId);
+    setExpandedId(isExpanded ? null : question._key);
   };
 
   return (
@@ -54,13 +75,13 @@ const FavoriteQuestionCard = ({
       }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3 }}
-      className={`bg-white rounded-xl shadow-lg overflow-hidden border border-gray-100 hover:shadow-xl transition-shadow duration-300 ${isExpanded ? "ring-2 ring-[#35095E]" : ""
+      className={`bg-white rounded-xl shadow-lg overflow-hidden border border-gray-100 hover:shadow-xl transition-shadow duration-300 ${isExpanded ? "ring-2 ring-primary" : ""
         }`}
     >
       <div className="p-6">
         <div className="flex justify-between items-start">
           <div className="flex items-center space-x-3">
-            <span className="bg-blue-100 text-[#35095E] px-3 py-1 rounded-full text-sm font-medium">
+            <span className="bg-primary-soft text-primary px-3 py-1 rounded-full text-sm font-medium">
               #{index + 1}
             </span>
             <span className="text-gray-500 text-sm">
@@ -78,8 +99,12 @@ const FavoriteQuestionCard = ({
           </button>
         </div>
 
-        <div className="mt-4 cursor-pointer" onClick={toggleExpand}>
-          <HtmlWithMath html={question.question.question} />
+        {isExpanded && (
+          <QuestionAiBar className="mt-4" language={language} onLanguage={setLanguage} translating={translating}
+            onAskAi={() => setAiChatOpen(true)} />
+        )}
+        <div className="mt-4 cursor-pointer" onClick={(e) => { if (e.target.closest?.(".ai-term")) { onTermClick(e); return; } toggleExpand(); }}>
+          <HtmlWithMath html={isExpanded ? highlightTermsInHtml(tr(q.question, "question"), terms) : q.question} />
         </div>
 
         {question.question.image && (
@@ -129,9 +154,7 @@ const FavoriteQuestionCard = ({
                         <div className="font-semibold text-gray-700 mb-1">
                           Option {option}:
                         </div>
-                        <HtmlWithMath
-                          html={question.question[`option${option}`]}
-                        />
+                        <HtmlWithMath html={tr(q[`option${option}`], `option${option}`)} />
                       </div>
                     </div>
                   </motion.div>
@@ -140,18 +163,18 @@ const FavoriteQuestionCard = ({
 
               {(question.question.hint || question.question.hintImage) && (
                 <motion.div
-                  className="mt-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200"
+                  className="mt-6 p-4 bg-amber-50 rounded-lg border border-amber-200"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.2 }}
                 >
-                  <div className="flex items-center text-yellow-800 mb-2">
+                  <div className="flex items-center text-amber-800 mb-2">
                     <FaLightbulb className="mr-2" />
                     <h4 className="font-semibold">Solution</h4>
                   </div>
                   {question.question.hint && (
-                    <div className="prose prose-yellow max-w-none">
-                      <HtmlWithMath html={question.question.hint} />
+                    <div className="prose prose-yellow max-w-none" onClick={onTermClick}>
+                      <HtmlWithMath html={highlightTermsInHtml(tr(q.hint, "hint"), terms)} />
                     </div>
                   )}
                   {question.question.hintImage && (
@@ -173,7 +196,7 @@ const FavoriteQuestionCard = ({
         <div className="mt-4 pt-4 border-t border-gray-100 flex justify-between items-center">
           <button
             onClick={toggleExpand}
-            className="text-black bg-transparent hover:text-[#35095E] text-sm font-medium flex items-center"
+            className="text-black bg-transparent hover:text-primary text-sm font-medium flex items-center"
           >
             {isExpanded ? "Show less" : "Show options"}
           </button>
@@ -187,6 +210,15 @@ const FavoriteQuestionCard = ({
           </span>
         </div>
       </div>
+      {isExpanded && (
+        <>
+          <AiChatPanel open={aiChatOpen} onClose={() => setAiChatOpen(false)}
+            question={{ id: question.questionId, question: q.question, correctOption: q.correctOption }} hasAnswered sourceType={src} />
+          <TermExplanationModal open={!!selectedTerm} term={selectedTerm} explanation={explanation}
+            loading={loadingExplanation} onClose={closeTerm} />
+          {aiPremiumPopup && <PremiumPopup onClose={() => setAiPremiumPopup(false)} />}
+        </>
+      )}
     </motion.div>
   );
 };
@@ -245,7 +277,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
             key={page}
             onClick={() => onPageChange(page)}
             className={`px-4 py-2 border border-gray-300 text-sm font-medium ${currentPage === page
-              ? "bg-[#35095E] text-white"
+              ? "bg-primary text-white"
               : "bg-white text-gray-700 hover:bg-gray-50"
               }`}
           >
@@ -286,70 +318,55 @@ export default function FavoriteQuestionsPage() {
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
 
+  // Practice + test-series favourites (same as the app), each tagged with its source.
   useEffect(() => {
-    const fetchFavoriteQuestions = async () => {
+    let alive = true;
+    (async () => {
       try {
         setLoading(true);
         setError(null);
-
-        if (!token || !userId) {
-          throw new Error("Please login to view favorites");
-        }
-
-        const response = await fetch(
-          `https://mitoslearning.in/api/fav-questions/${userId}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-
-        if (!response.ok) throw new Error("Failed to fetch favorite questions");
-
-        const data = await response.json();
-        setFavoriteQuestions(data || []);
+        if (!token || !userId) throw new Error("Please login to view favorites");
+        const [regular, ts] = await Promise.all([
+          checkFavoriteStatus(userId),
+          fetchTSFavorites(userId).catch(() => []),
+        ]);
+        const tag = (list, source) => (Array.isArray(list) ? list : []).map((f) => ({ ...f, _source: source, _key: `${source}-${f.questionId}` }));
+        if (alive) setFavoriteQuestions([...tag(regular, "regular"), ...tag(ts, "ts")]);
       } catch (err) {
-        setError(err.message || "Failed to load favorite questions");
+        if (alive) setError(err?.response ? "Failed to load favorite questions" : err.message || "Failed to load favorite questions");
       } finally {
-        setLoading(false);
+        if (alive) setLoading(false);
       }
-    };
-
-    fetchFavoriteQuestions();
+    })();
+    return () => { alive = false; };
   }, [token, userId]);
 
-  const removeFromFavorites = async (questionId) => {
+  const removeFromFavorites = async (fav) => {
     try {
-      const response = await fetch(
-        `https://mitoslearning.in/api/fav-questions`,
-        {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ userId, questionId }),
-        }
-      );
-
-      if (!response.ok) throw new Error("Failed to remove from favorites");
-
-      setFavoriteQuestions((prev) =>
-        prev.filter((q) => q.questionId !== questionId)
-      );
-      if (expandedId === questionId) setExpandedId(null);
-    } catch (err) {
-      setError(err.message || "Failed to remove from favorites");
+      if (fav._source === "ts") await removeTSFavorite(userId, fav.questionId);
+      else await removeFavoriteQuestion(userId, fav.questionId);
+      setFavoriteQuestions((prev) => prev.filter((q) => q._key !== fav._key));
+      if (expandedId === fav._key) setExpandedId(null);
+    } catch {
+      setError("Failed to remove from favorites");
     }
   };
+
+  // Subject tabs: All + each subject present
+  const [subjectTab, setSubjectTab] = useState("All");
+  const subjectOf = (f) => f.question?.subject?.name || "Other";
+  const subjects = [...new Set(favoriteQuestions.map(subjectOf))];
+  const activeTab = subjectTab === "All" || subjects.includes(subjectTab) ? subjectTab : "All";
+  const visibleFavs = activeTab === "All" ? favoriteQuestions : favoriteQuestions.filter((f) => subjectOf(f) === activeTab);
 
   // Pagination logic
   const indexOfLastQuestion = currentPage * questionsPerPage;
   const indexOfFirstQuestion = indexOfLastQuestion - questionsPerPage;
-  const currentQuestions = favoriteQuestions.slice(
+  const currentQuestions = visibleFavs.slice(
     indexOfFirstQuestion,
     indexOfLastQuestion
   );
-  const totalPages = Math.ceil(favoriteQuestions.length / questionsPerPage);
+  const totalPages = Math.ceil(visibleFavs.length / questionsPerPage);
 
   const paginate = (pageNumber) => {
     setCurrentPage(pageNumber);
@@ -369,9 +386,9 @@ export default function FavoriteQuestionsPage() {
     >
       <div className="py-8 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto">
-          <h1 className="text-3xl font-bold text-gray-900 mb-8">
+          <h1 className="text-xl md:text-2xl font-bold text-ink mb-6 flex flex-wrap items-center gap-2">
             Your Favorite Questions
-            <span className="ml-2 bg-blue-100 text-[#35095E] px-3 py-1 rounded-full text-sm font-medium">
+            <span className="bg-primary-soft text-primary px-3 py-1 rounded-full text-sm font-medium">
               {favoriteQuestions.length} saved
             </span>
           </h1>
@@ -406,8 +423,8 @@ export default function FavoriteQuestionsPage() {
               </p>
               <div className="mt-6">
                 <button
-                  onClick={() => navigate("/practice")}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  onClick={() => navigate("/user/dashboard/practice/subjects")}
+                  className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover"
                 >
                   Go to Practice
                 </button>
@@ -415,11 +432,23 @@ export default function FavoriteQuestionsPage() {
             </motion.div>
           )}
 
+          {subjects.length > 1 && (
+            <div className="flex flex-wrap gap-2 mb-6">
+              {["All", ...subjects].map((sub) => (
+                <button key={sub} type="button"
+                  onClick={() => { setSubjectTab(sub); setCurrentPage(1); setExpandedId(null); }}
+                  className={`px-4 py-2 rounded-full text-sm font-semibold ${activeTab === sub ? "bg-primary text-white" : "bg-primary-soft text-primary hover:bg-white"}`}>
+                  {sub}{sub !== "All" && <span className="opacity-75"> ({favoriteQuestions.filter((f) => subjectOf(f) === sub).length})</span>}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-6">
             <AnimatePresence>
               {currentQuestions.map((favQuestion, index) => (
                 <FavoriteQuestionCard
-                  key={favQuestion.questionId}
+                  key={favQuestion._key}
                   question={favQuestion}
                   onRemove={removeFromFavorites}
                   index={indexOfFirstQuestion + index}
@@ -430,7 +459,7 @@ export default function FavoriteQuestionsPage() {
             </AnimatePresence>
           </div>
 
-          {favoriteQuestions.length > questionsPerPage && (
+          {visibleFavs.length > questionsPerPage && (
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}

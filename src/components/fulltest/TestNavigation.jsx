@@ -50,7 +50,7 @@ export const TestNavigation = ({
     <div className="nav_btns grid lg:flex lg:flex-wrap lg:flex-row flex-row-reverse gap-0 justify-around items-center mb-4">
       <button
         onClick={handlePrevious}
-        className=" bg-gray-300 cursor-pointer rounded hover:bg-gray-400 flex md:flex items-center"
+        className="bg-surface border border-line text-primary font-semibold cursor-pointer rounded-xl hover:bg-primary-soft flex md:flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
         disabled={currentQuestionIndex === 0}
       >
         <ArrowLeft size={20} className="mr-2" /> Previous Questions
@@ -60,8 +60,10 @@ export const TestNavigation = ({
         <button
           onClick={() => toggleMarkAsReview(question?.id)}
           className={`flex items-center cursor-pointer ${
-            markedQuestions[question?.id] ? "bg-yellow-500" : "bg-gray-300"
-          } rounded hover:bg-yellow-600`}
+            markedQuestions[question?.id]
+              ? "bg-review text-white hover:opacity-90"
+              : "bg-surface border border-line text-review hover:bg-primary-soft"
+          } rounded-xl font-semibold`}
         >
           <FaCheckCircle size={20} className="mr-3" />{" "}
           {markedQuestions[question?.id] ? "Unmark Review" : "Mark as Review"}
@@ -70,7 +72,7 @@ export const TestNavigation = ({
 
       <button
         onClick={nextAction}
-        className=" bg-blue-500 cursor-pointer text-white rounded hover:bg-blue-600"
+        className="bg-primary cursor-pointer text-white font-semibold rounded-xl hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
         disabled={disableNextButton}
       >
         {nextButtonText}

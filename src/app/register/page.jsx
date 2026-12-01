@@ -97,7 +97,7 @@ export default function AdminRegister() {
                 <img src="/images/logo/logo.png" referrerPolicy="no-referrer" alt="Logo" />
               </div>
 
-              <h1 className="font-bold text-5xl text-center text-[#35095e] pt-6">Create Account</h1>
+              <h1 className="font-bold text-5xl text-center text-primary pt-6">Create Account</h1>
 
               <form onSubmit={handleSubmit} className="mt-6">
                 {/* Email Input */}
@@ -142,7 +142,7 @@ export default function AdminRegister() {
                 {/* Submit Button */}
                 <button
                   type="submit"
-                  className="login_btn flex bg-[#007ACC] items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="login_btn flex bg-accent items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                   disabled={isLoading}
                 >
                   {isLoading && (
@@ -177,7 +177,7 @@ export default function AdminRegister() {
 
               <p className="mt-2 text-black text-center">
                 Already have an account?{" "}
-                <a href="/login" className="text-[#35095E]">Login here</a>
+                <a href="/login" className="text-primary">Login here</a>
               </p>
             </div>
           </div>

@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchLeaderBoard } from "@/utils/api";
+import { parseLeaderboard } from "@/utils/leaderboard";
 import { Link } from "react-router-dom";
 import CommonLoader from "../../../components/commonLoader";
 import { BsGraphUpArrow } from "react-icons/bs";
 
 const Leaderboard = () => {
   const [leaderboard, setLeaderboard] = useState([]);
+  const [totalUsers, setTotalUsers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [currentUserId, setCurrentUserId] = useState(null);
+  // Read synchronously so the first leaderboard fetch already includes
+  // userId (a second, racing fetch could drop your own rank).
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    try { return localStorage.getItem("userId"); } catch { return null; }
+  });
   const [currentUserRank, setCurrentUserRank] = useState(null);
   const currentUserRef = useRef(null);
 
@@ -58,30 +64,24 @@ const Leaderboard = () => {
       try {
         setLoading(true);
         setError(null);
-        const raw = await fetchLeaderBoard();
-        const arr = Array.isArray(raw) ? raw : [];
+        // Server ranks by total score and appends the current user (with
+        // their real rank) when they're outside the top list.
+        const { entries, totalUsers: total } = parseLeaderboard(
+          await fetchLeaderBoard(currentUserId)
+        );
+        setTotalUsers(total);
 
-        const withScore = arr.map((u) => ({
+        const all = entries.map((u, i) => ({
           ...u,
           totalScore: getTotalScore(u),
+          rank: u.rank ?? i + 1,
         }));
-
-        withScore.sort((a, b) => b.totalScore - a.totalScore);
-
-        let lastScore = null;
-        let lastRank = 0;
-        const ranked = withScore.map((u, i) => {
-          const rank =
-            lastScore !== null && u.totalScore === lastScore ? lastRank : i + 1;
-          lastScore = u.totalScore ?? 0;
-          lastRank = rank;
-          return { ...u, rank };
-        });
+        const ranked = all.filter((u) => !u.isCurrentUser);
 
         setLeaderboard(ranked);
 
         if (currentUserId) {
-          const me = ranked.find(
+          const me = all.find(
             (u) => String(u.userId) === String(currentUserId)
           );
           setCurrentUserRank(me || null);
@@ -178,7 +178,7 @@ const Leaderboard = () => {
   if (error) return <p className="text-center text-red-500">{error}</p>;
 
   return (
-    <div className="p-5 md:p-2 bg-[#F2F8FE] min-h-screen">
+    <div className="p-5 md:p-2 bg-page min-h-screen">
       {/* Top Section */}
       <div className="grid md:grid-cols-2 items-start gap-6 mb-10 leader-board-top-section">
         {/* Top Rankers */}
@@ -186,12 +186,18 @@ const Leaderboard = () => {
           <h2 className="md:text-xl text-lg font-bold text-black mb-4 flex justify-end items-center gap-2">
             <BsGraphUpArrow /> Top Rankers (by Total Score)
           </h2>
+          {totalUsers > 0 && (
+            <p className="text-sm text-gray-500 -mt-3 mb-4 text-right">
+              Compete with {totalUsers.toLocaleString("en-IN")} students
+            </p>
+          )}
           <div className="flex gap-3 justify-center items-end">
             {top3.map((user, index) => {
               const palette = [
-                { block: "bg-[#FF6B6B]", text: "text-[#FF6B6B]" },
-                { block: "bg-[#F7941D]", text: "text-[#F7941D]" },
-                { block: "bg-[#5041BC]", text: "text-[#5041BC]" },
+                // Podium = gold / silver / bronze (medal colours)
+                { block: "bg-amber-400", text: "text-amber-600" },
+                { block: "bg-slate-400", text: "text-slate-500" },
+                { block: "bg-orange-600", text: "text-orange-700" },
               ];
               const heights = ["h-32 md:h-52", "h-24 md:h-36", "h-16 md:h-28"];
               const rankNum = user.rank ?? index + 1;
@@ -209,7 +215,7 @@ const Leaderboard = () => {
                       className="rounded-full mb-2 w-10 h-10"
                     />
                     <span
-                      style={{ color: "#2a2a2a" }}
+                      style={{ color: "var(--color-ink)" }}
                       className="font-semibold text-sm md:text-lg"
                     >
                       {user.name || "User"}
@@ -250,12 +256,12 @@ const Leaderboard = () => {
                 const thumb =
                   n.image ?? n.thumbnail ?? "/images/user/default.png";
                 const createdAt = n.createdAt ?? n.publishedAt ?? n.date;
-                const href = id ? `/news/${id}` : "#";
+                const href = id ? `/user/news/${id}` : "#";
                 return (
                   <Link
                     key={id || title}
                     to={href}
-                    className="group flex items-center gap-3 rounded-lg border bg-[#F9FAFB] p-3 hover:bg-white hover:shadow transition"
+                    className="group flex items-center gap-3 rounded-xl border border-line bg-page p-3 hover:bg-surface hover:shadow-sm transition"
                   >
                     <div className="relative w-14 h-14 rounded-md overflow-hidden shrink-0">
                       <img
@@ -266,7 +272,7 @@ const Leaderboard = () => {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-[#017bcd]">
+                      <div className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-accent">
                         {title}
                       </div>
                       <div className="text-xs text-gray-500">
@@ -282,8 +288,8 @@ const Leaderboard = () => {
       </div>
 
       {!currentUserRank && (
-        <div className="mt-10 p-4 mb-6 rounded-xl bg-white border-2 border-yellow-500 shadow-sm">
-          <h3 className="text-lg font-bold mb-3 text-yellow-700">
+        <div className="mt-10 p-4 mb-6 rounded-xl bg-surface border-2 border-amber-500 shadow-sm">
+          <h3 className="text-lg font-bold mb-3 text-amber-700">
             ⚠️ You're not currently ranked
           </h3>
           <p>Complete more tests to appear on the leaderboard!</p>
@@ -299,15 +305,15 @@ const Leaderboard = () => {
             key={String(user.userId)}
             ref={isCurrentUser ? currentUserRef : null}
             className={`grid grid-cols-12 mb-5 items-center px-2 py-2 md:px-6 md:py-4 text-sm rounded-xl ${isCurrentUser
-              ? "bg-[#FFFDF2] border-2 border-yellow-400"
-              : "bg-[#F2FAFF] border border-[#007ACC40]"
+              ? "bg-primary-soft border-2 border-primary"
+              : "bg-surface border border-line"
               }`}
           >
             <div className="md:col-span-2 col-span-3 flex items-center text-black text-sm md:text-lg font-semibold">
               #{trueRank}
               <sup className="ml-0.5 text-sm">{ordinal(trueRank)}</sup>
               {isCurrentUser && (
-                <span className="md:ml-2 text-xs font-bold bg-yellow-200 text-yellow-800 px-2 py-0.5 rounded-full">
+                <span className="md:ml-2 text-xs font-bold bg-primary-soft text-primary px-2 py-0.5 rounded-full">
                   You
                 </span>
               )}
@@ -319,14 +325,14 @@ const Leaderboard = () => {
                 referrerPolicy="no-referrer"
                 className="rounded-full w-6 h-6 md:w-10 md:h-10"
               />
-              <span className="font-medium text-sm md:text-xl text-[#282c35]">
+              <span className="font-medium text-sm md:text-xl text-ink">
                 {user.name || "User"}
               </span>
             </div>
             <div className="md:col-span-2 col-span-3 flex justify-end">
               <span
                 className={`text-xs px-3 py-1 rounded-full font-semibold ${totalScore > 0
-                  ? "bg-blue-100 text-blue-700"
+                  ? "bg-primary-soft text-primary"
                   : "bg-gray-200 text-gray-600"
                   }`}
               >
@@ -344,7 +350,7 @@ const Leaderboard = () => {
               onClick={() =>
                 setVisibleCount(others.length + (currentUserRank ? 1 : 0))
               }
-              className="px-6 py-2 bg-[#017bcd] text-white rounded-full hover:bg-[#005fa3] transition"
+              className="px-6 py-2 bg-primary text-white rounded-xl font-semibold hover:bg-primary-hover transition-colors"
             >
               Show More
             </button>

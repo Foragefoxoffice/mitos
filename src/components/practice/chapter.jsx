@@ -5,14 +5,25 @@ import {
   fetchChapter,
   fetchChapterTopics,
   fetchQuestionBychapter,
+  fetchSubjectChapterCounts,
 } from "@/utils/api";
 import axios from "axios";
 import CommonLoader from "../commonLoader";
-import { FiInfo } from "react-icons/fi";
+import { FiInfo, FiThumbsUp } from "react-icons/fi";
 
 export default function Chapter() {
   const { searchTerm } = useOutletContext();
   const { subjectId } = useParams(); // 👈 get subjectId from URL
+  // "N students completed" per chapter (app parity) — optional, fails quietly.
+  const [studentCounts, setStudentCounts] = useState({});
+  useEffect(() => {
+    let alive = true;
+    if (!subjectId) return undefined;
+    fetchSubjectChapterCounts(subjectId)
+      .then((d) => { if (alive) setStudentCounts(d?.counts || {}); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [subjectId]);
   const navigate = useNavigate();
 
   const [chapters, setChapters] = useState([]);
@@ -133,7 +144,7 @@ export default function Chapter() {
 
   const getContrastColor = (r, g, b) => {
     const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
-    return luminance > 128 ? "#000000" : "#FFFFFF";
+    return luminance > 128 ? "var(--color-ink)" : "var(--color-surface)"; // readable text on a subject colour
   };
 
   const chapterImage = {
@@ -387,11 +398,11 @@ export default function Chapter() {
   return (
     <div className="p-4 inside_practice">
       <div className="mb-4">
-        <div className="flex items-center gap-3 rounded-xl border border-purple-200 bg-purple-50 p-3 md:p-4">
-          <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-purple-600">
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-primary-soft p-3 md:p-4">
+          <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary">
             <FiInfo className="h-5 w-5 text-white" />
           </div>
-          <p className="text-sm md:text-base text-purple-900">
+          <p className="text-sm md:text-base text-primary">
             <span className="font-semibold">Key Info:</span> Each information in
             NCERT is framed in <span className="font-semibold">10+ different question types</span>.
           </p>
@@ -421,6 +432,12 @@ export default function Chapter() {
                         &amp;
                         <span className="text-white ml-1">{chapter.questionCount} Questions</span>
                       </div>
+                      {studentCounts[chapter.id] > 0 && (
+                        <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-white">
+                          <FiThumbsUp size={12} />
+                          {studentCounts[chapter.id] >= 1000 ? `${(studentCounts[chapter.id] / 1000).toFixed(1).replace(/\.0$/, "")}k` : studentCounts[chapter.id]} students completed
+                        </div>
+                      )}
                     </div>
                     <div>
                       <img

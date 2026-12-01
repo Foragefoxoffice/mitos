@@ -78,43 +78,14 @@ export default function MeterialsSubject() {
     }, 800);
   };
 
+  // Subject colours are theme tokens (src/index.css); "-dark" = text shade.
   const subjectStyles = {
-    "11th Biology": {
-      image: "/images/practice/study4.png",
-      bgColor: "bg-[#32CD32]",
-      buttonTextColor: "text-[#248C24]",
-      spinnerColor: "#248C24",
-    },
-    "11th Physics": {
-      image: "/images/practice/study5.png",
-      bgColor: "bg-[#B57170]",
-      buttonTextColor: "text-[#8C5756]",
-      spinnerColor: "#8C5756",
-    },
-    "11th Chemistry": {
-      image: "/images/practice/study3.png",
-      bgColor: "bg-[#E1AD01]",
-      buttonTextColor: "text-[#9B8108]",
-      spinnerColor: "#9B8108",
-    },
-    "12th Biology": {
-      image: "/images/practice/study1.png",
-      bgColor: "bg-[#00A86B]",
-      buttonTextColor: "text-[#088356]",
-      spinnerColor: "#088356",
-    },
-    "12th Physics": {
-      image: "/images/practice/study2.png",
-      bgColor: "bg-[#967969]",
-      buttonTextColor: "text-[#7D6659]",
-      spinnerColor: "#7D6659",
-    },
-    "12th Chemistry": {
-      image: "/images/practice/study6.png",
-      bgColor: "bg-[#CDC50A]",
-      buttonTextColor: "text-[#999308]",
-      spinnerColor: "#999308",
-    },
+    "11th Biology": { image: "/images/practice/study4.png", bgColor: "bg-bio11", buttonTextColor: "text-bio11-dark", spinnerColor: "var(--color-bio11-dark)" },
+    "11th Physics": { image: "/images/practice/study5.png", bgColor: "bg-phy11", buttonTextColor: "text-phy11-dark", spinnerColor: "var(--color-phy11-dark)" },
+    "11th Chemistry": { image: "/images/practice/study3.png", bgColor: "bg-chem11", buttonTextColor: "text-chem11-dark", spinnerColor: "var(--color-chem11-dark)" },
+    "12th Biology": { image: "/images/practice/study1.png", bgColor: "bg-bio12", buttonTextColor: "text-bio12-dark", spinnerColor: "var(--color-bio12-dark)" },
+    "12th Physics": { image: "/images/practice/study2.png", bgColor: "bg-phy12", buttonTextColor: "text-phy12-dark", spinnerColor: "var(--color-phy12-dark)" },
+    "12th Chemistry": { image: "/images/practice/study6.png", bgColor: "bg-chem12", buttonTextColor: "text-chem12-dark", spinnerColor: "var(--color-chem12-dark)" },
   };
 
   return (
@@ -140,7 +111,7 @@ export default function MeterialsSubject() {
                   <div className="subject-card-inner study-material-card">
                     <div>
                       <h2>{subject.name}</h2>
-                      <p className="text-sm text-white"  style={{color:'#fff'}}>
+                      <p className="text-sm text-white"  >
                         {subject.chapterCount} Chapters
                       </p>
                     </div>
@@ -176,14 +147,14 @@ export default function MeterialsSubject() {
                             cy="12"
                             r="10"
                             stroke={
-                              subjectStyles[subject.name]?.spinnerColor || "#000"
+                              subjectStyles[subject.name]?.spinnerColor || "var(--color-ink)"
                             }
                             strokeWidth="4"
                           />
                           <path
                             className="opacity-75"
                             fill={
-                              subjectStyles[subject.name]?.spinnerColor || "#000"
+                              subjectStyles[subject.name]?.spinnerColor || "var(--color-ink)"
                             }
                             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                           />

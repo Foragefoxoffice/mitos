@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { SelectedTopicsProvider } from "./contexts/SelectedTopicsContext";
 import { SelectedQuestionTypesProvider } from "./contexts/SelectedQuestionTypesContext";
 import { TestProvider } from "./contexts/TestContext";
@@ -7,6 +7,14 @@ import { GuestTimerProvider } from "./contexts/GuestTimerContext";
 import RouteGuard from "./components/RouteGuard.jsx";
 import Layout from "./components/user/Layout";
 import Dashboard from "./app/user/dashboard/page";
+import UiKitPage from "./app/ui-kit/page";
+import NotFoundPage from "./app/not-found/page";
+import ErrorBookPage from "./app/user/error-book/page";
+import TSPackagesPage from "./app/user/test-series/PackagesPage";
+import TSPackageTestsPage from "./app/user/test-series/PackageTestsPage";
+import TSPlayPage from "./app/user/test-series/PlayPage";
+import TSResultPage from "./app/user/test-series/ResultPage";
+import TSReattemptPage from "./app/user/test-series/ReattemptPage";
 
 // Import the hook
 import useDevProtector from "./hooks/useDevProtector";
@@ -24,7 +32,14 @@ import PlaystoreTerms from "./app/playstore-terms/page";
 import ApplestoreTerms from "./app/applestore-terms/page";
 import ApplestorePrivacy from "./app/applestore-privacy/page";
 import PlaystorePrivacy from "./app/playstore-privacy/page";
-import PricingPage from "./app/pricing/page";
+
+// Public store (guest checkout)
+import StoreLayout from "./app/public-store/StoreLayout";
+import PlansPage from "./app/public-store/PlansPage";
+import TestSeriesPage from "./app/public-store/TestSeriesPage";
+import TestSeriesDetailPage from "./app/public-store/TestSeriesDetailPage";
+import PublicCheckoutPage from "./app/public-store/CheckoutPage";
+import PaymentResultPage from "./app/public-store/PaymentResultPage";
 
 
 // User dashboard pages
@@ -38,8 +53,6 @@ import NotificationsPage from "./app/user/notifications/page";
 
 import NewsDetailPage from "./app/user/news/single-news/page";
 import UserSettings from "./app/user/settings/page";
-import SubscriptionPage from "./app/user/subscription/page";
-import CheckoutPage from "./app/user/checkout/page";
 
 import PracticePage from "./app/user/practice/page";
 import TestPage from "./app/user/test/page";
@@ -69,6 +82,13 @@ import FreeMaterialsChapter from "./app/freeMaterials/FreeMaterialsChapter";
 import FreeMaterialsList from "./app/freeMaterials/FreeMaterialsList";
 import FreeMaterialsMedia from "./app/freeMaterials/FreeMaterialsMedia";
 
+// Redirects a legacy route to a new one while keeping the query string
+// (e.g. /user/checkout?plan=NEET_2027&coupon=X -> /checkout?plan=NEET_2027&coupon=X).
+function RedirectWithQuery({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
 function App() {
 
   return (
@@ -81,8 +101,9 @@ function App() {
                 {/* Public routes - WITHOUT GuestTimerProvider */}
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<OtpAuthPage />} />
+                {/* Hidden review page for the shared UI kit (not in any menu) */}
+                <Route path="/ui-kit" element={<UiKitPage />} />
                 <Route path="/register" element={<RegisterPage />} />
-                <Route path="/pricing" element={<PricingPage />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
                 <Route path="/about" element={<About />} />
@@ -90,6 +111,22 @@ function App() {
                 <Route path="/applestore-terms" element={<ApplestoreTerms />} />
                 <Route path="/applestore-privacy" element={<ApplestorePrivacy />} />
                 <Route path="/playstore-privacy" element={<PlaystorePrivacy />} />
+
+                {/* Public store (guest checkout) */}
+                <Route element={<StoreLayout />}>
+                  <Route path="/plans" element={<PlansPage />} />
+                  <Route path="/test-series" element={<TestSeriesPage />} />
+                  <Route path="/test-series/:id" element={<TestSeriesDetailPage />} />
+                  <Route path="/checkout" element={<PublicCheckoutPage />} />
+                  <Route path="/payment/success" element={<PaymentResultPage variant="success" />} />
+                  <Route path="/payment/pending" element={<PaymentResultPage variant="pending" />} />
+                  <Route path="/payment/failed" element={<PaymentResultPage variant="failed" />} />
+                </Route>
+
+                {/* Legacy redirects */}
+                <Route path="/pricing" element={<RedirectWithQuery to="/plans" />} />
+                <Route path="/user/subscription" element={<RedirectWithQuery to="/plans" />} />
+                <Route path="/user/checkout" element={<RedirectWithQuery to="/checkout" />} />
 
                 {/* Flow entry routes - WITH GuestTimerProvider */}
                 <Route
@@ -105,6 +142,18 @@ function App() {
                   element={
                     <GuestTimerProvider>
                       <TestPage />
+                    </GuestTimerProvider>
+                  }
+                />
+                {/* Test-series result + reattempt: full screen too */}
+                <Route path="/user/test-series/result/:testId" element={<GuestTimerProvider><TSResultPage /></GuestTimerProvider>} />
+                <Route path="/user/test-series/result/:testId/reattempt" element={<GuestTimerProvider><TSReattemptPage /></GuestTimerProvider>} />
+                {/* Test-series test: full screen like the normal test (no sidebar) */}
+                <Route
+                  path="/user/test-series/test/:testId"
+                  element={
+                    <GuestTimerProvider>
+                      <TSPlayPage />
                     </GuestTimerProvider>
                   }
                 />
@@ -137,6 +186,9 @@ function App() {
                     <Route path="test/:chapterId/topics" element={<TestTopics />} />
                     <Route path="test/:topicId/questiontypes" element={<QuestiontypePage />} />
 
+                    {/* Test series packages as a home tab (tests open full page) */}
+                    <Route path="test-series" element={<TSPackagesPage embedded />} />
+
                     {/* Study material flow */}
                     <Route path="study/subjects" element={<MeterialsSubject />} />
                     <Route path="study/subjects/:subjectId/chapters" element={<MeterialsChapter />} />
@@ -154,8 +206,11 @@ function App() {
                   <Route path="news/:id" element={<NewsDetailPage />} />
                   <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="settings" element={<UserSettings />} />
-                  <Route path="subscription" element={<SubscriptionPage />} />
-                  <Route path="checkout" element={<CheckoutPage />} />
+                  <Route path="error-book" element={<ErrorBookPage />} />
+
+                  {/* ---- Test Series (logged-in students; backend decides locks) ---- */}
+                  <Route path="test-series" element={<TSPackagesPage />} />
+                  <Route path="test-series/:packageId" element={<TSPackageTestsPage />} />
 
                   {/* ---- Free Materials Flow ---- */}
 
@@ -179,8 +234,13 @@ function App() {
                     element={<FreeMaterialsMedia />}
                   />
 
+                  {/* Unknown /user/... address */}
+                  <Route path="*" element={<NotFoundPage inLayout />} />
 
                 </Route>
+
+                {/* Unknown address anywhere else */}
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </RouteGuard>
           </SelectedQuestionTypesProvider>

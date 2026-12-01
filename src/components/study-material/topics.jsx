@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchTopicsWithPDF } from "../../utils/api";
 import CommonLoader from "../commonLoader";
+import { FiPlayCircle, FiFileText, FiCheckCircle, FiChevronRight } from "react-icons/fi";
+import TopicVideoModal from "../topic/TopicVideoModal";
+import { useChapterTopicExtras } from "../topic/useChapterTopicExtras";
 
 // ✅ Special topics that must always appear LAST
 const SPECIAL_BOTTOM_ORDER = [
@@ -27,6 +30,8 @@ export default function MeterialsTopicsPage({
   searchTerm = "",
 }) {
   const { chapterId } = useParams();
+  const { videos, completed } = useChapterTopicExtras(chapterId);
+  const [openVideo, setOpenVideo] = useState(null);
 
   const [topics, setTopics] = useState([]);
   const [chapterName, setChapterName] = useState(selectedChapter?.name || "");
@@ -112,64 +117,65 @@ export default function MeterialsTopicsPage({
     searchTerm.trim().length > 0;
 
   return (
-    <div className="p-4">
-      <h1 className="text-xl font-bold mb-1 text-[#017bcd]">
-        Study Materials {chapterName && `- ${chapterName}`}
-      </h1>
+    <div className="p-4 pb-24">
+      <div className="mb-5 min-w-0">
+        <h1 className="text-xl md:text-2xl font-bold text-ink">Study Materials</h1>
+        {chapterName && <p className="text-sm text-ink-muted mt-0.5 truncate">{chapterName}</p>}
+      </div>
 
       {loading && <CommonLoader />}
-      {error && <p className="text-center pt-10 text-red-500">{error}</p>}
+      {error && <p className="text-center pt-10 text-red-600">{error}</p>}
 
-      {!loading && !error && (
-        <>
-          {noMatches ? (
-            <p className="text-center pt-10">No topics match your search.</p>
-          ) : (
-            <div className="grid mt-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-24">
-              {orderedTopics.map((topic) => {
-                const locked = isLocked(topic);
-
-                return (
-                  <div
-                    key={topic.id}
-                    className="rounded-xl bg-transparent p-6 text-black border border-[#ccc] shadow-sm grid place-content-between"
-                  >
-                    <p className="text-2xl font-semibold leading-tight text-black break-words">
-                      {topic.name}
-                      {locked && (
-                        <span className="ml-2 align-middle text-[#b45309]">
-                          🔒
-                        </span>
-                      )}
-                    </p>
-
-                    <div className="mt-6 flex justify-center">
-                      <button
-                        aria-disabled={locked}
-                        onClick={() => handleGoToMaterials(topic)}
-                        className={`inline-flex min-w-[220px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold shadow-sm transition
-                          ${locked
-                            ? "bg-white/70 text-[#5C222A]/60 cursor-not-allowed"
-                            : "bg-[#5C222A] text-white hover:bg-white hover:text-[#5C222A]"
-                          }`}
-                        title={
-                          locked
-                            ? "Premium content (login/upgrade)"
-                            : "Start Studying"
-                        }
-                      >
-                        Start Studying
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
+      {!loading && !error && noMatches && (
+        <p className="text-center pt-10 text-ink-muted">No topics match your search.</p>
       )}
 
+      {!loading && !error && !noMatches && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {orderedTopics.map((topic) => {
+            const count = topic.pdf?.length || 0;
+            const video = videos[topic.id];
+            const done = completed.has(topic.id);
+            return (
+              <div key={topic.id} role="button" tabIndex={0}
+                onClick={() => handleGoToMaterials(topic)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleGoToMaterials(topic); } }}
+                className="group rounded-xl border border-line bg-surface p-4 flex flex-col gap-3 cursor-pointer shadow-sm transition hover:border-primary/40 hover:shadow-md outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-lg bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                    <FiFileText size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-ink leading-snug">{topic.name}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                      <span className="text-xs text-ink-muted">{count} {count === 1 ? "PDF" : "PDFs"}</span>
+                      {done && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-100 rounded-full px-2 py-0.5">
+                          <FiCheckCircle size={12} /> Completed
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <FiChevronRight className="text-ink-muted group-hover:text-primary shrink-0 mt-1" />
+                </div>
+                <div className="flex flex-wrap gap-2 mt-auto pt-3 border-t border-line">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft text-primary text-xs font-semibold px-3 py-1.5">
+                    <FiFileText size={14} /> Open notes
+                  </span>
+                  {video && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setOpenVideo(video); }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 hover:bg-accent/20 text-accent text-xs font-semibold px-3 py-1.5">
+                      <FiPlayCircle size={14} /> Video
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
+      <TopicVideoModal video={openVideo} onClose={() => setOpenVideo(null)} />
     </div>
   );
 }

@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { FaTelegramPlane } from "react-icons/fa";
+import { useTrialOffer } from "../trial/useTrialOffer";
+import PremiumPopup from "../PremiumPopup";
 import UserDropdown from "../UserDropdown";
 import { useSubscription } from "../../contexts/SubscriptionContext";
-import { getMe } from "../../utils/api";
+import { getMe, fetchMyNotifications, fetchAppSettings } from "../../utils/api";
 import { FiBell } from "react-icons/fi";
 
 const UserComponent = () => {
@@ -40,36 +43,30 @@ const UserComponent = () => {
 
     fetchUserData();
   }, []);
-  // Fetch notifications only (user data comes from context)
+  // Unread count: re-checked on every page change, so reading notifications
+  // clears the badge without a reload. Goes through the API client (token refresh).
+  const { pathname } = useLocation();
   useEffect(() => {
-    const fetchNotifications = async () => {
-      const token = localStorage.getItem("token");
+    let alive = true;
+    if (!localStorage.getItem("token")) return undefined;
+    fetchMyNotifications()
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data?.notifications || [];
+        if (alive) setUnreadCount(list.filter((n) => !n.read).length);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [pathname]);
 
-      if (!token) {
-        console.error("No token found");
-        return;
-      }
-
-      try {
-        // Fetch Notifications
-        const notifyRes = await fetch("https://mitoslearning.in/api/notifications/my", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (notifyRes.ok) {
-          const notifyData = await notifyRes.json();
-          const list = Array.isArray(notifyData) ? notifyData : (notifyData.notifications || []);
-          const count = list.filter(n => !n.read).length;
-          setUnreadCount(count);
-        }
-
-      } catch (error) {
-        console.error("Error fetching notifications:", error);
-      }
-    };
-
-    fetchNotifications();
+  // Telegram community link from admin settings (app header parity)
+  const [telegram, setTelegram] = useState(null);
+  useEffect(() => {
+    fetchAppSettings().then((st) => setTelegram(st?.telegram_link || null)).catch(() => {});
   }, []);
+
+  // Never-trialled free students get "Start free trial" instead of "Upgrade"
+  const trial = useTrialOffer();
+  const [trialOpen, setTrialOpen] = useState(false);
 
   // ... (getStatusBadge remains same) ...
   const getStatusBadge = () => {
@@ -83,17 +80,18 @@ const UserComponent = () => {
     if (status === 'TRIALED' || status === 'TRIAL') {
       const daysLeft = getDaysRemaining();
       if (daysLeft <= 0) {
-        colorClass = "bg-red-100 text-red-800 border border-red-200";
+        // Same tones as components/ui/Badge
+      colorClass = "bg-red-100 text-red-700";
         text = "TRIAL ENDED";
       } else {
-        colorClass = "bg-orange-100 text-orange-800 border border-orange-200";
+        colorClass = "bg-amber-100 text-amber-800";
         text = "TRIAL ACTIVE";
       }
     } else if (status === 'PREMIUM') {
-      colorClass = "bg-green-100 text-green-800 border border-green-200";
+      colorClass = "bg-primary-soft text-primary";
       text = "PREMIUM";
     } else {
-      colorClass = "bg-blue-50 text-blue-700 border border-blue-100";
+      colorClass = "bg-gray-100 text-ink";
       text = "REGISTERED";
     }
 
@@ -114,29 +112,44 @@ const UserComponent = () => {
           <>
             {getStatusBadge()}
 
-            {(status === 'REGISTERED' || status === 'TRIALED' || status === 'TRIAL') && (
+            {trial.eligible && !trial.started ? (
+              <button type="button" onClick={() => setTrialOpen(true)}
+                className="hidden sm:inline-flex items-center justify-center px-4 py-1.5 text-sm font-semibold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-sm transition-colors">
+                Start free trial
+              </button>
+            ) : (status === 'REGISTERED' || status === 'TRIALED' || status === 'TRIAL') && (
               <Link
-                to="/user/subscription"
-                className="hidden sm:inline-flex items-center justify-center px-4 py-1.5 text-sm font-medium text-white bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg hover:from-indigo-700 hover:to-purple-700 shadow-sm transition-all"
+                to="/plans"
+                className="hidden sm:inline-flex items-center justify-center px-4 py-1.5 text-sm font-semibold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-sm transition-colors"
               >
                 Upgrade Now
               </Link>
             )}
 
+            {telegram && (
+              <a href={telegram} target="_blank" rel="noopener noreferrer" title="Join our Telegram"
+                className="p-2 text-ink-muted hover:text-accent transition-colors" aria-label="Telegram">
+                <FaTelegramPlane size={19} />
+              </a>
+            )}
+
             {/* Notification Bell */}
-            <Link to="/user/notifications" className="relative p-2 text-gray-600 hover:text-indigo-600 transition-colors">
+            <Link to="/user/notifications" className="relative p-2 text-ink-muted hover:text-primary transition-colors">
               <FiBell size={20} />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-white"></span>
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-600 text-white text-[10px] font-bold rounded-full border-2 border-white flex items-center justify-center">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
               )}
             </Link>
+            {trialOpen && <PremiumPopup onClose={() => setTrialOpen(false)} />}
           </>
         )}
 
         {role === 'guest' ? (
           <a
             href="/login"
-            className="inline-block px-6 py-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-lg shadow-md hover:scale-105 hover:shadow-lg transition-all duration-200"
+            className="inline-block px-6 py-2 bg-primary hover:bg-primary-hover text-white font-semibold rounded-xl shadow-sm transition-colors"
           >
             Login
           </a>

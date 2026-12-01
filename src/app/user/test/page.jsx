@@ -15,7 +15,10 @@ import {
   addFavoriteQuestion,
   removeFavoriteQuestion,
   reportWrongQuestion,
+  saveTestResult as postTestResult,
 } from "@/utils/api";
+import { favoriteIdSet } from "@/utils/practice";
+import { timerStartValue } from "@/utils/testTimer";
 import { TestContext } from "@/contexts/TestContext";
 import { TestHeader } from "@/components/fulltest/TestHeader";
 import { TestQuestion } from "@/components/fulltest/TestQuestion";
@@ -25,8 +28,9 @@ import { TestInstructions } from "@/components/fulltest/TestInstructions";
 import { TestSidebar } from "@/components/fulltest/TestSidebar";
 import { TestTimer } from "@/components/fulltest/TestTimer";
 import Notification from "@/components/Notification";
-import { FaArrowLeft } from "react-icons/fa";
 import CommonLoader from "../../../components/commonLoader";
+import ReportQuestionModal from "../../../components/ReportQuestionModal";
+import { Modal, Button, BackButton } from "../../../components/ui";
 
 // ⚡ Only changed router-related parts
 export default function TestPage() {
@@ -53,6 +57,19 @@ export default function TestPage() {
   const [token, setToken] = useState(null);
   const questionNavRefs = useRef([]);
   const hasLoadedRef = useRef(false);
+  // Submit state: answers stay on screen if saving fails (Retry bar).
+  const submittingRef = useRef(false);
+  // Time ran out → the clock never restarts (even if the auto-submit fails),
+  // and timeTaken is frozen at the first submit attempt.
+  const timeUpRef = useRef(false);
+  const frozenTimeTakenRef = useRef(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const leavingRef = useRef(false);
+  const [submitError, setSubmitError] = useState(null);
+  // Load failure: "Try again" re-runs the question load.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [userId, setUserId] = useState(null);
 
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false);
@@ -473,47 +490,17 @@ export default function TestPage() {
     return resultsBySubject;
   }, [questions, userAnswers]);
 
-  const saveTestResult = useCallback(
-    async (resultData) => {
-      try {
-        const response = await fetch("https://mitoslearning.in/api/tests", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(resultData),
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to save test result");
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        console.error("Error saving test result:", error);
-        throw error;
-      }
-    },
-    [token]
-  );
+  const saveTestResult = useCallback(async (resultData) => postTestResult(resultData), []);
 
   const checkFavorites = useCallback(async () => {
     if (Array.isArray(questions) && questions.length > 0 && token && userId) {
       try {
-        const response = await checkFavoriteStatus(userId, token);
+        const favIds = favoriteIdSet(await checkFavoriteStatus(userId, token));
         const favoriteStatus = {};
 
         questions.forEach((question) => {
           if (question?.id) {
-            favoriteStatus[question.id] = false;
-          }
-        });
-
-        response.data?.forEach?.((favQuestion) => {
-          if (favQuestion?.questionId) {
-            favoriteStatus[favQuestion.questionId] = true;
+            favoriteStatus[question.id] = favIds.has(question.id);
           }
         });
 
@@ -637,6 +624,8 @@ export default function TestPage() {
     setShowSubmitConfirmation(false);
 
     if (isViewOnlyMode) return;
+    // No double submit (timer auto-submit + click, or Retry spam).
+    if (submittingRef.current) return;
 
     if (!userId) {
       setError("User ID not found. Please log in again.");
@@ -656,7 +645,10 @@ export default function TestPage() {
       const resultsBySubject = calculateResultsBySubject();
       const resultsByType = calculateResultsByType();
       const resultsByChapter = calculateResultsByChapter();
-      const timeTaken = formatTime(totalTime - timeLeft);
+      if (frozenTimeTakenRef.current === null) {
+        frozenTimeTakenRef.current = formatTime(totalTime - timeLeft);
+      }
+      const timeTaken = frozenTimeTakenRef.current;
       const unanswered = questions.length - Object.keys(userAnswers).length;
 
       const resultData = {
@@ -672,8 +664,30 @@ export default function TestPage() {
         resultsByType,
         resultsByChapter,
         resultsBySubject,
+        // Per-question answers (same as the app). The backend uses these to
+        // fill the Error Book (wrong → added, correct → removed) and the
+        // analytics "Weak Topics". Compact — no question text.
+        responses: questions
+          .filter((q) => q && Number.isInteger(Number(q.id)))
+          .map((q) => {
+            const userOption = userAnswers[q.id] ?? null;
+            return {
+              id: Number(q.id),
+              userOption,
+              isCorrect: userOption ? userOption === q.correctOption : null,
+              topicId: q.topicId ?? null,
+              topic: q.topic ?? null,
+              chapterId: q.chapterId,
+              chapter: q.chapter,
+              subjectId: q.subjectId,
+              rawSubject: q.subject,
+            };
+          }),
       };
 
+      submittingRef.current = true;
+      setSubmitting(true);
+      setSubmitError(null);
       await saveTestResult(resultData);
 
       // Save to localStorage for My Tests history
@@ -703,8 +717,13 @@ export default function TestPage() {
 
       setShowResults(true);
     } catch (error) {
+      // Keep the test (and every answer) on screen with a Retry — this used
+      // to set the page error and redirect to the dashboard after 3s.
       console.error("Failed to save test result:", error);
-      setError("Failed to save test result. Please try again.");
+      setSubmitError("Couldn't save your result. Check your connection and try again.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }, [
     isViewOnlyMode,
@@ -739,14 +758,15 @@ export default function TestPage() {
       Array.isArray(questions) &&
       questions.length > 0
     ) {
-      if (timeLeft === 0) {
-        setTimeLeft(totalTime);
-      }
+      const start = timerStartValue({ timeLeft, totalTime, timeUp: timeUpRef.current });
+      if (start === null) return undefined; // time is up — stay stopped
+      if (start !== timeLeft) setTimeLeft(start);
 
       timer = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
+            timeUpRef.current = true;
             handleSubmit();
             return 0;
           }
@@ -759,6 +779,33 @@ export default function TestPage() {
       if (timer) clearInterval(timer);
     };
   }, [showInstructionPopup, showResults, isViewOnlyMode, questions, totalTime, handleSubmit]);
+
+  /* Leave guard (app parity): while a test is in progress, closing the tab
+     asks the browser to confirm, and Back opens "Leave test?". */
+  const testInProgress =
+    questions.length > 0 && !showInstructionPopup && !showResults && !showAnswer && !isViewOnlyMode;
+  useEffect(() => {
+    if (!testInProgress) return undefined;
+    const onBeforeUnload = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.history.pushState({ testSentinel: true }, "");
+    const onPop = () => {
+      if (leavingRef.current) return;
+      window.history.pushState({ testSentinel: true }, "");
+      setConfirmLeave(true);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [testInProgress]);
+
+  const leaveTest = () => {
+    leavingRef.current = true;
+    setConfirmLeave(false);
+    navigate("/user/dashboard", { replace: true });
+  };
 
   useEffect(() => {
     if (hasLoadedRef.current) return;
@@ -888,6 +935,7 @@ export default function TestPage() {
             ],
             correctOption: question.correctOption || "N/A",
             hint: question.hint || "No hint available",
+            hintImage: question.hintImage || null,
 
             // ✅ Keep them cleanly separated
             typeId: question.questionTypeId || question.typeId || "general",
@@ -896,6 +944,9 @@ export default function TestPage() {
             subjectId: question.subjectId || "general",
             chapter: chapterName || "General",
             chapterId: question.chapterId || "general",
+            // for analytics "Weak Topics" (saved in responses)
+            topicId: question.topicId ?? null,
+            topic: (typeof question.topic === "object" ? question.topic?.name : question.topic) || question.topicName || null,
           };
 
         });
@@ -903,38 +954,53 @@ export default function TestPage() {
         setQuestions(formattedQuestions);
       } catch (err) {
         console.error("Failed to fetch questions:", err);
-        setError("Unable to load questions. Please try again later.");
-        navigate("/user/dashboard");
+        setLoadFailed(true);
+        setError("Couldn't load the test. Check your connection and try again.");
       } finally {
         setLoading(false);
       }
     };
 
     loadQuestions();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => {
-        navigate("/user/dashboard");
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [error, navigate]);
+  const retryLoad = () => {
+    hasLoadedRef.current = false;
+    setLoadFailed(false);
+    setError(null);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
 
   if (loading) {
-    return (
-      <div className="container py-6">
-        <CommonLoader />
-      </div>
-    );
+    return <CommonLoader fullScreen />;
   }
 
   if (error) {
     return (
-      <div className="container py-6 text-red-500">
-        {error}
-        <p>Redirecting to dashboard...</p>
+      <div className="container py-10 flex justify-center px-4">
+        <div className="bg-white rounded-2xl shadow-md max-w-sm w-full p-6 text-center">
+          <h2 className="text-lg font-bold text-gray-900 mb-2">Couldn&apos;t open the test</h2>
+          <p className="text-sm text-gray-600 mb-5">{error}</p>
+          <div className="flex flex-col gap-2">
+            {loadFailed && (
+              <button
+                type="button"
+                onClick={retryLoad}
+                className="w-full py-2.5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-hover"
+              >
+                Try again
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate("/user/dashboard")}
+              className="w-full py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50"
+            >
+              Back to dashboard
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -946,135 +1012,66 @@ export default function TestPage() {
 
   return (
     <div className="px-4 sm:px-10 md:px-10 lg:px-20 pt-6">
-      {showSubmitConfirmation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center md:justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-md w-[90%] md:w-full">
-            <h3 className="text-xl text-[#017bcd] font-bold mb-4">
-              Confirm Submission
-            </h3>
-            <p className="mb-6">
-              Are you sure you want to submit the test? You won't be able to
-              make changes after submission.
-            </p>
-            <div className="flex justify-end gap-4">
-              <button
-                onClick={() => setShowSubmitConfirmation(false)}
-                className="px-4 py-2 hover:text-[red] bg-[red] border border-gray-300 rounded hover:bg-gray-100 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSubmit}
-                className="px-4 py-2 bg-[#34c534] text-white rounded hover:bg-[#34c534] cursor-pointer"
-              >
-                Submit Test
-              </button>
-            </div>
-          </div>
+      {submitError && !showResults && (
+        <div
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-lg bg-red-600 text-white rounded-xl shadow-lg px-4 py-3 flex items-center justify-between gap-3"
+          role="alert"
+        >
+          <span className="text-sm">{submitError}</span>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={submitting}
+            className="shrink-0 bg-white text-red-700 font-semibold text-sm px-3 py-1.5 rounded-lg disabled:opacity-60"
+          >
+            {submitting ? "Saving…" : "Retry"}
+          </button>
         </div>
       )}
 
-      {reportModal.show && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-          <div className="w-full max-w-xl rounded-2xl shadow-2xl p-6 bg-white/90 dark:bg-gray-900/90 border border-gray-200 dark:border-gray-700 animate-fade-in">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                🚨 Report Issue
-              </h2>
-              <button
-                onClick={() =>
-                  setReportModal({
-                    show: false,
-                    selectedOptions: [],
-                    additionalMessage: "",
-                    questionId: null,
-                  })
-                }
-                className="text-xl text-white p-2 py-0 rounded-full hover:text-red-500 transition"
-              >
-                &times;
-              </button>
-            </div>
+      <Modal
+        open={confirmLeave}
+        dismissible={false}
+        size="sm"
+        title="Leave test?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmLeave(false)}>Stay</Button>
+            <Button variant="danger" onClick={leaveTest}>Leave</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">Your test is still running. If you leave now, your answers will be lost.</p>
+      </Modal>
 
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              What seems to be the problem with this question? You can select
-              multiple options.
-            </p>
+      {/* Must be answered with a button — never closes on an outside click */}
+      <Modal
+        open={showSubmitConfirmation}
+        dismissible={false}
+        size="sm"
+        title="Confirm submission"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowSubmitConfirmation(false)} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button onClick={handleSubmit} loading={submitting}>
+              Submit Test
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Are you sure you want to submit the test? You won&apos;t be able to make changes after submission.
+        </p>
+      </Modal>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-              {REPORT_OPTIONS.map((option) => (
-                <label
-                  key={option}
-                  className={`flex items-center gap-3 p-4 rounded-xl border text-sm font-medium cursor-pointer transition duration-150 hover:shadow-md ${reportModal.selectedOptions?.includes(option)
-                    ? "bg-purple-100 border-purple-500 dark:bg-purple-800/30"
-                    : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"
-                    }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={reportModal.selectedOptions?.includes(option)}
-                    onChange={(e) => {
-                      const updatedOptions = e.target.checked
-                        ? [...(reportModal.selectedOptions || []), option]
-                        : (reportModal.selectedOptions || []).filter(
-                          (o) => o !== option
-                        );
-
-                      setReportModal((prev) => ({
-                        ...prev,
-                        selectedOptions: updatedOptions,
-                      }));
-                    }}
-                    className="h-5 w-5 text-purple-600 accent-purple-600"
-                  />
-                  <span className="flex-1 text-white">{option}</span>
-                </label>
-              ))}
-            </div>
-
-            <div className="mb-4">
-              <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-300">
-                Additional Comments{" "}
-                <span className="text-gray-400">(optional)</span>
-              </label>
-              <textarea
-                value={reportModal.additionalMessage}
-                onChange={(e) =>
-                  setReportModal((prev) => ({
-                    ...prev,
-                    additionalMessage: e.target.value,
-                  }))
-                }
-                placeholder="Tell us anything else you noticed..."
-                rows={3}
-                className="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 text-sm dark:bg-gray-800 bg-white text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none"
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() =>
-                  setReportModal({
-                    show: false,
-                    selectedOptions: [],
-                    additionalMessage: "",
-                    questionId: null,
-                  })
-                }
-                className="px-4 py-2 rounded-lg text-gray-600 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleReportQuestion}
-                className="px-5 py-2 rounded-lg bg-gradient-to-r from-[#35095e] to-[#51216e] text-white hover:brightness-110 text-sm font-semibold shadow-lg"
-              >
-                Submit Report
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ReportQuestionModal
+        reportModal={reportModal}
+        setReportModal={setReportModal}
+        options={REPORT_OPTIONS}
+        onSubmit={handleReportQuestion}
+      />
 
       {showResults && showAnswer === false && showResultsModal === false && (
         <TestResults
@@ -1102,7 +1099,8 @@ export default function TestPage() {
 
       <TestHeader />
       {showAnswer === true && (
-        <button
+        <BackButton
+          className="mt-3"
           onClick={() => {
             if (isViewOnlyMode) {
               navigate("/user/my-tests");
@@ -1112,23 +1110,10 @@ export default function TestPage() {
               setShowResultsModal(false);
             }
           }}
-          className="btn whitespace-nowrap mt-3"
-          style={{ padding: "0.5rem 2rem" }}
-        >
-          <FaArrowLeft />
-          Back
-        </button>
+        />
       )}
       {showAnswer === false && (
-        <button
-          onClick={() => navigate("/user/dashboard", { replace: true })}
-          className="flex items-center mt-1 px-3 py-1.5 rounded-md 
-             bg-[#007ACC] border border-[#007ACC] 
-             text-[#fff] font-medium shadow-sm 
-             transition-all duration-200 cursor-pointer "
-        >
-          ← Back
-        </button>
+        <BackButton className="mt-1" onClick={() => navigate("/user/dashboard", { replace: true })} />
       )}
       {Array.isArray(questions) &&
         questions.length > 0 &&
@@ -1171,6 +1156,7 @@ export default function TestPage() {
                   isFavorite={favoriteQuestions[currentQuestion.id]}
                   toggleFavorite={toggleFavorite}
                   onShowAnswers={showAnswer}
+                  ai={{ sourceType: "mock" }}
                   onReportQuestion={() => {
                     setReportModal({
                       show: true,
@@ -1193,6 +1179,7 @@ export default function TestPage() {
                 getUniqueSubjects={getUniqueSubjects}
                 subjectFilter={subjectFilter}
                 onShowAnswers={showAnswer}
+                current={currentQuestionIndex}
               />
             </div>
             <div className="test_container2">

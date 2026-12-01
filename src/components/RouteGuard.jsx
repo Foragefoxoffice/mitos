@@ -9,6 +9,7 @@ import PremiumPopup from "./PremiumPopup";
 const PUBLIC_ROUTES = [
   "/",
   "/login",
+  "/ui-kit",
   "/register",
   "/pricing",
   "/privacy-policy",
@@ -18,6 +19,14 @@ const PUBLIC_ROUTES = [
   "/applestore-terms",
   "/applestore-privacy",
   "/playstore-privacy",
+  "/plans",
+  "/test-series",
+  "/checkout",
+  "/payment",
+  // Legacy links redirect here (keeping the query string) — public so the
+  // guard doesn't bounce a guest before the redirect runs.
+  "/user/checkout",
+  "/user/subscription",
 ];
 
 const GUEST_ALLOWED_ROUTES = [
@@ -31,11 +40,9 @@ const REGISTERED_ALLOWED_ROUTES = [
   ...PUBLIC_ROUTES,
   "/user/dashboard",
   "/user/free-materials",
-  "/user/subscription",     // Critical for upgrading
   "/user/settings",
   "/user/faq",
   "/user/news",
-  "/user/subscription",
 ];
 
 // Routes that require Premium or Trial
@@ -46,7 +53,6 @@ const PREMIUM_ROUTES = [
   "/user/neet-score-predictor",
   "/user/leaderboard",
   "/user/favorites",
-  "/user/subscription",
 ];
 
 export default function RouteGuard({ children }) {
@@ -73,6 +79,19 @@ export default function RouteGuard({ children }) {
       return;
     }
 
+    // 1b. Test Series: its own product (free first test, paid packages) —
+    // open to every logged-in role, NOT premium-gated; the backend decides
+    // what's locked. Must run before the premium check, whose "/user/test"
+    // prefix would otherwise match "/user/test-series".
+    if (path === '/user/test-series' || path.startsWith('/user/test-series/')) {
+      if (role === 'guest') {
+        navigate('/login', { replace: true });
+        return;
+      }
+      setIsAuthorized(true);
+      return;
+    }
+
     // 2. Guest Logic (Route Allow/Block)
     if (role === 'guest') {
       // Check allowed routes
@@ -93,16 +112,17 @@ export default function RouteGuard({ children }) {
         return;
       }
 
-      // If 'REGISTERED' status (no trial, no premium)
-      if (subscriptionStatus === 'REGISTERED') {
+      // Not premium: REGISTERED, or a trial that has EXPIRED (isPremium is
+      // false for those — utils/subscriptionStatus.js). Same free-area rules.
+      if (!isPremium) {
         const isAllowed = REGISTERED_ALLOWED_ROUTES.some(r => path === r || path.startsWith(r));
 
         if (!isAllowed) {
           // Logic: if trying to access Premium content, suggest Subscription.
           // If just trying to access unknown/admin route, go to Dashboard.
           if (PREMIUM_ROUTES.some(r => path.startsWith(r))) {
-            if (!path.startsWith("/user/subscription")) {
-              navigate("/user/subscription", { replace: true });
+            if (!path.startsWith("/plans")) {
+              navigate("/plans", { replace: true });
               return;
             }
           } else {

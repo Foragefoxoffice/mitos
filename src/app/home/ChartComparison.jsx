@@ -80,7 +80,7 @@ export default function ChartComparison({
         <div className="flex justify-center">
           <div className="inline-block py-3 px-4 rounded-xl mb-5 bg-[#FEF8FF] border border-[#B886C1]">
             <div className="flex items-center gap-2">
-              <FaCircleDot color="#6366f1" />
+              <FaCircleDot color="#6d3093" />
               <span className="text-sm md:text-base font-semibold text-[#2D2D2D]">
                 You with Mitos (1% → 100%)
               </span>
@@ -121,8 +121,8 @@ export default function ChartComparison({
                     x2="0"
                     y2="1"
                   >
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0.04} />
+                    <stop offset="5%" stopColor="#6d3093" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#6d3093" stopOpacity={0.04} />
                   </linearGradient>
                   <linearGradient
                     id={`withoutFill-${uid}`}
@@ -179,7 +179,7 @@ export default function ChartComparison({
                   type="monotone"
                   dataKey="withMitos"
                   name="With Mitos"
-                  stroke="#6366f1"
+                  stroke="#6d3093"
                   fill={`url(#withFill-${uid})`}
                   strokeWidth={2.5}
                   dot={false}

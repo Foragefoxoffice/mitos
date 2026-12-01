@@ -7,19 +7,19 @@ const Notification = ({ message, type = "success", onClose, duration = 3000 }) =
   const config = {
     success: {
       icon: <FiCheck className="mr-2 "  />,
-      bgColor: "bg-green-500",
+      bgColor: "bg-green-600",
     },
     error: {
       icon: <FiXCircle className="mr-2" />,
-      bgColor: "bg-red-500",
+      bgColor: "bg-red-600",
     },
     info: {
       icon: <FiInfo className="mr-2" />,
-      bgColor: "bg-blue-500",
+      bgColor: "bg-primary",
     },
     warning: {
       icon: <FiAlertTriangle className="mr-2" />,
-      bgColor: "bg-yellow-500 text-black",
+      bgColor: "bg-amber-600",
     },
   };
 
@@ -38,13 +38,13 @@ const Notification = ({ message, type = "success", onClose, duration = 3000 }) =
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -20, scale: 0.9 }}
         transition={{ duration: 0.5, type: "spring", stiffness: 300 }}
-        className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-xl ${config[type].bgColor} text-white flex items-center space-x-2 min-w-[280px]`}
+        className={`fixed top-4 right-4 z-[10000] p-4 rounded-xl shadow-xl ${config[type].bgColor} text-white flex items-center space-x-2 min-w-[280px]`}
       >
         {config[type].icon}
         <span className="flex-1 text-white">{message}</span>
         <button
           onClick={onClose}
-          className="ml-2 bg-white text-[#35095E] hover:bg-white/20 rounded-full p-1 transition"
+          className="ml-2 bg-white text-primary hover:bg-white/20 rounded-full p-1 transition"
         >
           <FiX className="text-lg" />
         </button>

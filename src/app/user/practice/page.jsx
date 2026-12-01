@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom"; // ✅ React Router instead of next/navigation
+import { useNavigate, useLocation } from "react-router-dom"; // ✅ React Router instead of next/navigation
 import Notification from "@/components/Notification";
 import {
   fetchQuestions,
@@ -10,6 +10,8 @@ import {
   getQuestionsBySubjectAndQuestionId,
   getQuestionsBySubjectAndChapterId,
   reportWrongQuestion,
+  removeFromErrorBook,
+  completeTopicPractice,
 } from "@/utils/api";
 import { useSelectedTopics } from "@/contexts/SelectedTopicsContext";
 import { useSelectedQuestionTypes } from "@/contexts/SelectedQuestionTypesContext";
@@ -20,6 +22,18 @@ import DOMPurify from "dompurify";
 import ImagePopup from "@/components/ImagePopup";
 import { motion } from "framer-motion";
 import CommonLoader from "../../../components/commonLoader";
+import ReportQuestionModal from "../../../components/ReportQuestionModal";
+import { Modal, Button } from "../../../components/ui";
+import { cleanOptions, favoriteIdSet, shuffle } from "@/utils/practice";
+import { savePracticeResume, loadPracticeResume, clearPracticeResume } from "@/utils/practiceResume";
+import { useSubscription } from "@/contexts/SubscriptionContext";
+import PremiumPopup from "@/components/PremiumPopup";
+import AiChatPanel from "@/components/ai/AiChatPanel";
+import QuestionAiBar from "@/components/ai/QuestionAiBar";
+import TermExplanationModal from "@/components/ai/TermExplanationModal";
+import { useAiDictionaryTerms, termClickHandler } from "@/components/ai/useAiDictionaryTerms";
+import { useQuestionTranslation } from "@/components/ai/useQuestionTranslation";
+import { highlightTermsInHtml, SIMILAR_QUESTION_PROMPT } from "@/utils/ai";
 
 const HtmlWithMath = ({ html }) => {
   const cleanHtml = DOMPurify.sanitize(html);
@@ -73,6 +87,17 @@ export default function PracticePage() {
   ];
 
   const navigate = useNavigate(); // ✅ React Router navigation
+  // Which flow started this practice: "topics" | "types" | "subjectType" |
+  // "chapter". Each entry point passes it so stale selections from an
+  // earlier flow (still in the shared contexts) don't get mixed in. No
+  // state (page reload) → legacy behaviour: merge every source present.
+  const location = useLocation();
+  const source = location.state?.source || null;
+  // "errorBook": questions passed in from the Error Book (correct answers are
+  // removed from it). "resume": restore the saved session (utils/practiceResume).
+  const isErrorBook = source === "errorBook";
+  const restoreRef = useRef(null); // pending { index } while resuming
+  const [reloadKey, setReloadKey] = useState(0);
   const navButtonRefs = useRef([]);
 
   const token =
@@ -102,12 +127,31 @@ export default function PracticePage() {
         let questionsBySubjectAndType = [];
         let questionsBySubjectAndChapter = [];
 
-        if (selectedTopics.length > 0) {
+        const use = (name) => !source || source === name;
+
+        if (source === "errorBook" || source === "resume") {
+          const saved = source === "resume" ? loadPracticeResume() : null;
+          const list = source === "errorBook" ? (location.state?.questions || []) : (saved?.questions || []);
+          setQuestions(source === "resume" ? list : list.map((q) => ({
+            id: q.id, question: q.question, options: cleanOptions(q), correctOption: q.correctOption,
+            hint: q.hint, image: q.image, hintImage: q.hintImage,
+          })));
+          if (saved) {
+            setUserAnswers(saved.userAnswers || {});
+            setVisitedQuestions(saved.visited || {});
+            restoreRef.current = { index: saved.index || 0 };
+          }
+          setQuestionLimit("full");
+          setShowQuantityPopup(false);
+          return;
+        }
+
+        if (use("topics") && selectedTopics.length > 0) {
           const responseTopics = await fetchQuestions(selectedTopics);
           questionsByTopics = responseTopics?.data || [];
         }
 
-        if (chapterId && selectedQuestionTypes.length > 0) {
+        if (use("types") && chapterId && selectedQuestionTypes.length > 0) {
           const responseTypes = await fetchQuestionsByTypes(
             selectedQuestionTypes,
             chapterId
@@ -115,7 +159,7 @@ export default function PracticePage() {
           questionsByTypes = responseTypes?.data || [];
         }
 
-        if (subjectId && selectedQuestionTypes.length > 0) {
+        if (use("subjectType") && subjectId && selectedQuestionTypes.length > 0) {
           const res = await getQuestionsBySubjectAndQuestionId(
             subjectId,
             selectedQuestionTypeId
@@ -123,7 +167,7 @@ export default function PracticePage() {
           questionsBySubjectAndType = res?.data || [];
         }
 
-        if (subjectId && chapterId) {
+        if (use("chapter") && subjectId && chapterId) {
           const res = await getQuestionsBySubjectAndChapterId(
             subjectId,
             chapterId
@@ -141,26 +185,19 @@ export default function PracticePage() {
             index === self.findIndex((q) => q.id === question.id)
         );
 
-        if (allQuestions.length === 0) {
-          setError("No questions found for the selected criteria.");
-        }
-
         const formattedQuestions = allQuestions.map((question) => ({
           id: question.id,
           question: question.question,
-          options: [
-            question.optionA,
-            question.optionB,
-            question.optionC,
-            question.optionD,
-          ],
+          // [{ key: "A", text }] — blank options dropped (2/3-option questions)
+          options: cleanOptions(question),
           correctOption: question.correctOption,
           hint: question.hint,
           image: question.image,
           hintImage: question.hintImage,
         }));
 
-        setQuestions(formattedQuestions);
+        // New order every session (app parity). Resume / Error Book keep theirs (handled above).
+        setQuestions(shuffle(formattedQuestions));
 
         const favorites = {};
         formattedQuestions.forEach((q) => {
@@ -169,30 +206,24 @@ export default function PracticePage() {
         setFavoriteQuestions(favorites);
       } catch (err) {
         console.error("Failed to fetch questions:", err);
-        setError("Unable to load questions. Please try again later.");
+        setError("Couldn't load questions. Check your connection and try again.");
       } finally {
-        setTimeout(() => {
-          setLoading(false);
-          setHasCheckedQuestions(true);
-        }, 2000);
+        setLoading(false);
+        setHasCheckedQuestions(true);
       }
     };
 
     loadQuestions();
-  }, [selectedTopics, selectedQuestionTypes, subjectId, chapterId]);
+  }, [selectedTopics, selectedQuestionTypes, subjectId, chapterId, source, reloadKey]);
 
   const checkFavorites = useCallback(async () => {
     if (questions.length > 0 && token && userId) {
       try {
-        const response = await checkFavoriteStatus(userId, token);
+        const favIds = favoriteIdSet(await checkFavoriteStatus(userId, token));
         const favoriteStatus = {};
 
         questions.forEach((question) => {
-          favoriteStatus[question.id] = false;
-        });
-
-        response.data.forEach((favQuestion) => {
-          favoriteStatus[favQuestion.questionId] = true;
+          favoriteStatus[question.id] = favIds.has(question.id);
         });
 
         setFavoriteQuestions(favoriteStatus);
@@ -298,17 +329,11 @@ export default function PracticePage() {
     }
   };
 
+  // Load failed or nothing matched: show a panel with actions instead of
+  // auto-redirecting to the dashboard after 2s.
   useEffect(() => {
     if (hasCheckedQuestions && !loading) {
-      if (questions.length === 0) {
-        setShowNoQuestionsPopup(true);
-        const timer = setTimeout(() => {
-          navigate("/user/dashboard");
-        }, 2000);
-        return () => clearTimeout(timer);
-      } else {
-        setShowNoQuestionsPopup(false);
-      }
+      setShowNoQuestionsPopup(questions.length === 0);
     }
   }, [questions, loading, hasCheckedQuestions]);
 
@@ -319,7 +344,8 @@ export default function PracticePage() {
           ? questions.length
           : Math.min(parseInt(questionLimit), questions.length);
       setFilteredQuestions(questions.slice(0, limit));
-      setCurrentQuestionIndex(0);
+      setCurrentQuestionIndex(restoreRef.current?.index || 0);
+      restoreRef.current = null;
     }
   }, [questionLimit, questions]);
 
@@ -355,6 +381,13 @@ export default function PracticePage() {
   };
 
   const handleAnswer = (questionId, answerLabel) => {
+    // First answer is final (the correct one is revealed immediately).
+    if (userAnswers[questionId]) return;
+    // Error Book practice: a correct answer clears the question from the book.
+    if (isErrorBook && userId) {
+      const q = filteredQuestions.find((x) => x.id === questionId);
+      if (q && q.correctOption === answerLabel) removeFromErrorBook(userId, questionId).catch(() => {});
+    }
     setUserAnswers((prev) => ({ ...prev, [questionId]: answerLabel }));
     setVisitedQuestions((prev) => ({ ...prev, [questionId]: true }));
   };
@@ -376,8 +409,31 @@ export default function PracticePage() {
   };
 
   const handleSubmit = () => {
-    navigate("/user/dashboard");
+    // Topic practice finished → record topic completion (backend decides
+    // whether the whole topic was covered), clear the saved session.
+    const topicIds = source === "topics" || (!source && selectedTopics.length) ? selectedTopics : [];
+    if (topicIds.length && filteredQuestions.length) {
+      const answered = filteredQuestions.filter((q) => userAnswers[q.id]).length;
+      const correct = filteredQuestions.filter((q) => userAnswers[q.id] === q.correctOption).length;
+      completeTopicPractice({ topicIds, questionIds: filteredQuestions.map((q) => q.id), correct, answered }).catch(() => {});
+    }
+    clearPracticeResume();
+    navigate(isErrorBook ? "/user/error-book" : "/user/dashboard");
   };
+
+  // Save progress so the dashboard can offer "Continue practice".
+  useEffect(() => {
+    if (isErrorBook || !filteredQuestions.length || showQuantityPopup) return;
+    const answeredAll = filteredQuestions.every((q) => userAnswers[q.id]);
+    if (answeredAll) { clearPracticeResume(); return; }
+    savePracticeResume({
+      questions: filteredQuestions,
+      userAnswers,
+      visited: visitedQuestions,
+      index: currentQuestionIndex,
+      topicIds: selectedTopics,
+    });
+  }, [userAnswers, currentQuestionIndex, filteredQuestions, isErrorBook, showQuantityPopup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLimitSelection = (limit) => {
     setQuestionLimit(limit);
@@ -393,9 +449,8 @@ export default function PracticePage() {
   const renderOptionButtons = (question) => {
     if (!question) return null;
 
-    return question.options.map((option, index) => {
-      const optionLabels = ["A", "B", "C", "D"];
-      const currentOptionLabel = optionLabels[index];
+    const answered = !!userAnswers[question.id];
+    return question.options.map(({ key: currentOptionLabel, text: option }, index) => {
       const isSelected = userAnswers[question.id] === currentOptionLabel;
       const isCorrect = question.correctOption === currentOptionLabel;
       const isWrong = isSelected && !isCorrect;
@@ -413,7 +468,7 @@ export default function PracticePage() {
       } else if (isCorrectOption && userAnswers[question.id]) {
         buttonClass += "bg-green-500 text-white border-green-500";
       } else {
-        buttonClass += "bg-[#F0F8FF] border border-[#C5B5CE] hover:bg-gray-100";
+        buttonClass += "bg-surface border border-line hover:bg-primary-soft";
       }
 
       {
@@ -434,13 +489,14 @@ export default function PracticePage() {
         >
           <button
             onClick={() => handleAnswer(question.id, currentOptionLabel)}
-            className={buttonClass}
+            disabled={answered}
+            className={`${buttonClass} disabled:cursor-default`}
           >
             <span className="font-bold option_label flex items-center justify-center col-span-2 sm:col-span-1 md:col-span-2 lg:col-span-1">
               {currentOptionLabel}
             </span>
             <div className="col-span-10 md:col-span-10 lg:col-span-11">
-              <HtmlWithMath html={option} />
+              <HtmlWithMath html={translation && question.id === cq?.id ? (translation[`option${currentOptionLabel}`] || option) : option} />
             </div>
           </button>
         </motion.div>
@@ -448,6 +504,22 @@ export default function PracticePage() {
     });
   };
   const questionLimits = generateQuestionLimits(questions.length);
+
+  /* ---------------- AI: Hindi, keywords, Ask Mitos AI ---------------- */
+  const cq = filteredQuestions[currentQuestionIndex] || null;
+  const cqAnswered = !!(cq && userAnswers[cq.id]);
+  const { language, setLanguage, translation, loading: translating } = useQuestionTranslation(
+    cq?.id, "mock", filteredQuestions.map((q) => q.id)
+  );
+  const { terms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } = useAiDictionaryTerms(cq?.id, "mock", language);
+  const { isPremium } = useSubscription() || {};
+  const [aiChat, setAiChat] = useState(null); // { initialPrompt } when open
+  const [aiPremiumPopup, setAiPremiumPopup] = useState(false);
+  const onTermClick = termClickHandler({ isPremium, openTerm, onPremiumBlocked: () => setAiPremiumPopup(true) });
+  const tr = (text, field) => (translation && translation[field] ? translation[field] : text);
+  // Keywords only after answering (no spoilers) in the question; always in the solution.
+  const questionHtml = cq ? (cqAnswered ? highlightTermsInHtml(tr(cq.question, "question"), terms) : tr(cq.question, "question")) : "";
+  const hintHtml = cq ? highlightTermsInHtml(tr(cq.hint, "hint"), terms) : "";
 
   return (
     <MathJaxContext
@@ -472,196 +544,80 @@ export default function PracticePage() {
           <CommonLoader />
         ) : (
           <>
-            {showNoQuestionsPopup && questions.length === 0 && (
-              <div className="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 z-50">
-                <div className="question_popup">
-                  <h2>No Questions Available</h2>
-                  <p className="text-center">
-                    You will be redirected to the dashboard shortly.
-                  </p>
-                </div>
-              </div>
-            )}
+            <Modal
+              open={showNoQuestionsPopup && questions.length === 0}
+              dismissible={false}
+              size="sm"
+              title={error ? "Couldn't load questions" : "No questions available"}
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => navigate("/user/dashboard")}>
+                    Back to dashboard
+                  </Button>
+                  {error && <Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>}
+                </>
+              }
+            >
+              <p className="text-sm text-ink-muted">
+                {error || "There are no questions for this selection yet. Try another topic or question type."}
+              </p>
+            </Modal>
 
-            {showQuantityPopup && questions.length > 0 && !showNoQuestionsPopup && (
-              <div className="fixed inset-0 flex items-center justify-center bg-black/60 z-50">
-                <div className="bg-white w-[90%] max-w-md rounded-2xl overflow-hidden shadow-2xl">
-                  {/* Header */}
-                  <div className="bg-[#007acc] text-white text-center py-6 px-6">
-                    <h2 className="text-2xl font-bold">
-                      Select Number Of Questions
-                    </h2>
-                  </div>
-
-                  {/* Options */}
-                  <div className="px-6 py-6 space-y-4">
-                    {questionLimits.map((limit, index) => {
-                      const isSelected = questionLimit === limit;
-                      return (
-                        <label
-                          key={index}
-                          className={`flex items-center justify-left p-4 rounded-xl border-2 transition-all duration-150 cursor-pointer ${isSelected
-                            ? "bg-[#E5F3FF] border-[#007acc] shadow-[0px_2px_2px_0px_#00000040,-1px_2px_6px_0px_#00000036,-3px_14px_20px_0px_#00000021,-5px_60px_24px_0px_#0000000A,-7px_94px_26px_0px_#00000000]"
-                            : "bg-[#F7F9FB] border-[#C7D3DD]"
-                            }`}
-                          onClick={() => setQuestionLimit(limit)} // <-- Only selection here
-                        >
-                          <input
-                            type="radio"
-                            name="questionLimit"
-                            checked={isSelected}
-                            readOnly
-                            className="w-5 h-5 text-[#007acc] border-gray-300 pointer-events-none"
-                          />
-                          <span className="text-md font-medium text-gray-800 ml-3">
-                            {limit === "full"
-                              ? `Practice Full Questions (${questions.length})`
-                              : `${limit} Questions`}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-
-                  {/* Buttons */}
-                  <div className="flex justify-between items-center px-6 py-6">
-                    <button
-                      onClick={() => navigate(-1)}
-                      className="flex items-center px-3 py-1.5 rounded-xl 
-             bg-[#007ACC] border border-[#007ACC] 
-             text-[#fff] font-medium shadow-sm 
-             transition-all duration-200 cursor-pointer"
+            {/* Must pick a size (or go Back) before practising — not dismissible */}
+            <Modal
+              open={showQuantityPopup && questions.length > 0 && !showNoQuestionsPopup}
+              dismissible={false}
+              size="sm"
+              title="Select number of questions"
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => navigate(-1)}>Back</Button>
+                  <Button
+                    disabled={questionLimit === null}
+                    onClick={() => {
+                      if (questionLimit !== null) setShowQuantityPopup(false);
+                    }}
+                  >
+                    Start Practice
+                  </Button>
+                </>
+              }
+            >
+              <div className="space-y-3">
+                {questionLimits.map((limit, index) => {
+                  const isSelected = questionLimit === limit;
+                  return (
+                    <label
+                      key={index}
+                      className={`flex items-center p-3.5 rounded-xl border-2 transition-colors cursor-pointer ${
+                        isSelected ? "bg-primary-soft border-primary" : "bg-surface border-line hover:bg-page"
+                      }`}
+                      onClick={() => setQuestionLimit(limit)}
                     >
-                      Back
-                    </button>
-                    <button
-                      style={{
-                        boxShadow: `
-                0px 4px 8px 0px #00000040,
-                -1px 15px 15px 0px #00000036,
-                -3px 34px 20px 0px #00000021,
-                -5px 60px 24px 0px #0000000A,
-                -7px 94px 26px 0px #00000000
-              `,
-                      }}
-                      onClick={() => {
-                        if (questionLimit !== null) setShowQuantityPopup(false); // <-- Only here it starts
-                      }}
-                      className="bg-[#0FBD4D] hover:bg-[#0da742] text-white cursor-pointer font-semibold px-6 py-2 rounded-full shadow disabled:opacity-50"
-                      disabled={questionLimit === null}
-                    >
-                      Start Practice
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {reportModal.show && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-[black/50] backdrop-blur-sm">
-                <div className="w-full max-w-xl rounded-2xl shadow-2xl p-6 bg-[#35095e] dark:bg-gray-900/90 border border-gray-200 dark:border-gray-700 animate-fade-in">
-                  {/* Header */}
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                      🚨 Report Issue
-                    </h2>
-                    <button
-                      onClick={() =>
-                        setReportModal({
-                          show: false,
-                          selectedOptions: [],
-                          additionalMessage: "",
-                          questionId: null,
-                        })
-                      }
-                      className="text-xl text-white p-2 py-0 rounded-full hover:text-red-500 transition"
-                    >
-                      &times;
-                    </button>
-                  </div>
-
-                  {/* Description */}
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    What seems to be the problem with this question? You can select
-                    multiple options.
-                  </p>
-
-                  {/* Issue Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                    {REPORT_OPTIONS.map((option) => (
-                      <label
-                        key={option}
-                        className={`flex items-center gap-3 p-4 rounded-xl border text-sm font-medium cursor-pointer transition duration-150 hover:shadow-md ${reportModal.selectedOptions.includes(option)
-                          ? "bg-purple-100 border-purple-500 dark:bg-purple-800/30"
-                          : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"
-                          }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={reportModal.selectedOptions.includes(option)}
-                          onChange={(e) => {
-                            const updatedOptions = e.target.checked
-                              ? [...reportModal.selectedOptions, option]
-                              : reportModal.selectedOptions.filter(
-                                (o) => o !== option
-                              );
-                            setReportModal((prev) => ({
-                              ...prev,
-                              selectedOptions: updatedOptions,
-                            }));
-                          }}
-                          className="h-5 w-5 text-purple-600 accent-purple-600"
-                        />
-                        <span className="flex-1 text-white">{option}</span>
-                      </label>
-                    ))}
-                  </div>
-
-                  {/* Additional Comments */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-300">
-                      Additional Comments{" "}
-                      <span className="text-gray-400">(optional)</span>
+                      <input
+                        type="radio"
+                        name="questionLimit"
+                        checked={isSelected}
+                        readOnly
+                        className="w-5 h-5 accent-primary pointer-events-none"
+                      />
+                      <span className={`ml-3 font-medium ${isSelected ? "text-primary" : "text-ink"}`}>
+                        {limit === "full"
+                          ? `Practice Full Questions (${questions.length})`
+                          : `${limit} Questions`}
+                      </span>
                     </label>
-                    <textarea
-                      value={reportModal.additionalMessage}
-                      onChange={(e) =>
-                        setReportModal((prev) => ({
-                          ...prev,
-                          additionalMessage: e.target.value,
-                        }))
-                      }
-                      placeholder="Tell us anything else you noticed..."
-                      rows={3}
-                      className="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 text-sm dark:bg-gray-800 bg-white text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none"
-                    />
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex justify-end gap-3 mt-6">
-                    <button
-                      onClick={() =>
-                        setReportModal({
-                          show: false,
-                          selectedOptions: [],
-                          additionalMessage: "",
-                          questionId: null,
-                        })
-                      }
-                      className="px-4 cursor-pointer py-2 rounded-lg text-gray-600 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm font-semibold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleReportQuestion}
-                      className="px-5 cursor-pointer py-2 rounded-lg bg-gradient-to-r from-[#35095e] to-[#51216e] text-white hover:brightness-110 text-sm font-semibold shadow-lg"
-                    >
-                      Submit Report
-                    </button>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
-            )}
+            </Modal>
+
+            <ReportQuestionModal
+              reportModal={reportModal}
+              setReportModal={setReportModal}
+              options={REPORT_OPTIONS}
+              onSubmit={handleReportQuestion}
+            />
 
             <div className="test_nav">
               <PracticeNavbar />
@@ -682,16 +638,17 @@ export default function PracticePage() {
                       let buttonClass =
                         "min-w-[40px] h-10 rounded-full flex items-center justify-center transition duration-300 shadow-sm hover:scale-105";
 
+                      // Same status colours as the test palette.
                       if (isCurrent) {
-                        buttonClass += " bg-[#e49331] text-white";
+                        buttonClass += " bg-primary text-white ring-2 ring-primary/30";
                       } else if (isAnswered) {
                         buttonClass += isCorrect
-                          ? " bg-green-500 text-white"
-                          : " bg-red-500 text-black";
+                          ? " bg-green-600 text-white"
+                          : " bg-red-600 text-white";
                       } else if (isVisited) {
-                        buttonClass += " bg-[#e49331] ";
+                        buttonClass += " bg-amber-600 text-white";
                       } else {
-                        buttonClass += " bg-[#CAE2FF] text-[#282c35]";
+                        buttonClass += " bg-primary-soft text-primary";
                       }
 
                       return (
@@ -756,10 +713,17 @@ export default function PracticePage() {
                     </div>
                   </div>
 
-                  <div className="question-content">
-                    <HtmlWithMath
-                      html={filteredQuestions[currentQuestionIndex].question}
-                    />
+                  <QuestionAiBar
+                    className="mt-3 mb-2"
+                    language={language}
+                    onLanguage={setLanguage}
+                    translating={translating}
+                    onAskAi={() => setAiChat({ initialPrompt: null })}
+                    onSimilar={cqAnswered ? () => setAiChat({ initialPrompt: SIMILAR_QUESTION_PROMPT }) : null}
+                  />
+
+                  <div className="question-content" onClick={onTermClick}>
+                    <HtmlWithMath html={questionHtml} />
                   </div>
 
                   {filteredQuestions[currentQuestionIndex].image && (
@@ -814,9 +778,9 @@ export default function PracticePage() {
                               }
                             />
                           )}
-                          <HtmlWithMath
-                            html={filteredQuestions[currentQuestionIndex].hint}
-                          />
+                          <div onClick={onTermClick}>
+                            <HtmlWithMath html={hintHtml} />
+                          </div>
                         </div>
                       )}
                     </div>
@@ -825,7 +789,7 @@ export default function PracticePage() {
                   <div className="nav_btns flex justify-between mt-6">
                     <button
                       onClick={handlePrevious}
-                      className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 disabled:opacity-50 cursor-pointer"
+                      className="px-4 py-2 bg-surface border border-line text-primary font-semibold rounded-xl hover:bg-primary-soft disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       disabled={currentQuestionIndex === 0}
                     >
                       Previous
@@ -833,14 +797,14 @@ export default function PracticePage() {
                     {currentQuestionIndex === filteredQuestions.length - 1 ? (
                       <button
                         onClick={handleSubmit}
-                        className="md:px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 cursor-pointer"
+                        className="md:px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover cursor-pointer"
                       >
                         More practice
                       </button>
                     ) : (
                       <button
                         onClick={handleNext}
-                        className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 cursor-pointer"
+                        className="px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-hover cursor-pointer"
                       >
                         Next
                       </button>
@@ -850,16 +814,22 @@ export default function PracticePage() {
               </div>
             )}
 
-            {lastQuestionAttempted && (
-              <div className="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 z-50">
-                <div className="question_popup grid place-content-center gap-6">
-                  <h3>Try another set of questions</h3>
-                  <button onClick={handleSubmit} className="btn">
-                    Click Here
-                  </button>
-                </div>
-              </div>
-            )}
+            <Modal open={lastQuestionAttempted} dismissible={false} size="sm" title="Try another set of questions"
+              footer={<Button onClick={handleSubmit}>Click Here</Button>}>
+              <p className="text-sm text-ink-muted">You&apos;ve reached the end of this set.</p>
+            </Modal>
+
+            <AiChatPanel
+              open={!!aiChat}
+              onClose={() => setAiChat(null)}
+              question={cq}
+              hasAnswered={cqAnswered}
+              sourceType="mock"
+              initialPrompt={aiChat?.initialPrompt || null}
+            />
+            <TermExplanationModal open={!!selectedTerm} term={selectedTerm} explanation={explanation}
+              loading={loadingExplanation} onClose={closeTerm} />
+            {aiPremiumPopup && <PremiumPopup onClose={() => setAiPremiumPopup(false)} />}
 
             {notification.show && (
               <Notification

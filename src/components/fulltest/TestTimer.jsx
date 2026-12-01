@@ -6,19 +6,19 @@ const customStyles = {
     ...provided,
     borderRadius: "8px",
     width: "200px",
-    border: "1px solid #ccc",
+    border: "1px solid var(--color-line)",
     boxShadow: "none",
     fontWeight: "bold",
     padding: "5px",
     transition: "0.3s",
     "&:hover": {
-      borderColor: "#51216E",
+      borderColor: "var(--color-primary)",
     },
   }),
-  placeholder: (provided) => ({ ...provided, color: "#888", fontSize: "14px" }),
+  placeholder: (provided) => ({ ...provided, color: "var(--color-ink-muted)", fontSize: "14px" }),
   singleValue: (provided) => ({
     ...provided,
-    color: "#35095E",
+    color: "var(--color-primary)",
     fontWeight: "bold",
   }),
   menu: (provided) => ({
@@ -28,15 +28,16 @@ const customStyles = {
   }),
   option: (provided, state) => ({
     ...provided,
-    backgroundColor: state.isFocused
-      ? "#51216E"
-      : state.isSelected
-        ? "#017bcd"
-        : "#fff",
-    color: state.isFocused || state.isSelected ? "#fff" : "#333",
+    // Theme tokens (src/index.css) — selected = brand, hover = soft brand
+    backgroundColor: state.isSelected
+      ? "var(--color-primary)"
+      : state.isFocused
+        ? "var(--color-primary-soft)"
+        : "var(--color-surface)",
+    color: state.isSelected ? "white" : "var(--color-ink)",
     padding: "10px",
     cursor: "pointer",
-    "&:active": { backgroundColor: "#51216E", color: "#fff" },
+    "&:active": { backgroundColor: "var(--color-primary)", color: "white" },
   }),
 };
 
@@ -84,7 +85,7 @@ export const TestTimer = ({
     <div className="md:flex justify-between items-center">
       <p className="mt-2 mb-5 md:mb-0 flex items-center gap-2">
         <img width={30} src="/images/menuicon/time.png" alt="Time Icon" />
-        <span className="text-[#FF0000] text-xl">
+        <span className="text-red-600 font-semibold text-xl">
           {formatTime(showAnswer ? totalTimeTaken : timeLeft)} MIN
         </span>
       </p>
@@ -104,8 +105,8 @@ export const TestTimer = ({
         {showAnswer === false && (
           <button
             onClick={showSubmitConfirmationPopup}
-            className="btn hover:text-[#fff] hover:border-none text-md cursor-pointer subbtn"
-            style={{ padding: "6px 40px", backgroundColor: "#007ACC" }}
+            className="btn hover:text-white hover:border-none text-md cursor-pointer subbtn"
+            style={{ padding: "6px 40px" }}
           >
             Submit
           </button>

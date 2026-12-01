@@ -4,18 +4,18 @@ import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { TbBulb } from "react-icons/tb";
 import { LuNotebookPen } from "react-icons/lu";
 import { RiBook2Line } from "react-icons/ri";
-import { HiArrowSmallLeft } from "react-icons/hi2";
 import { FiSearch, FiX } from "react-icons/fi";
+import { MdQuiz } from "react-icons/md";
 
 /* ----------------------- reusable search ----------------------- */
 const SearchBar = ({ value, onChange, placeholder = "Search..." }) => (
   <div className="relative w-full max-w-xs md:max-w-md">
-    <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-[#007acc]" />
+    <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
     <input
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full pl-10 pr-10 py-2 rounded-lg border border-[#cfe9fb] focus:outline-none focus:ring-2 focus:ring-[#007acc] text-[#00497a]"
+      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-line bg-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-ink placeholder:text-ink-muted"
     />
     {value && (
       <button
@@ -24,13 +24,14 @@ const SearchBar = ({ value, onChange, placeholder = "Search..." }) => (
         className="absolute right-3 top-1/2 -translate-y-1/2"
         aria-label="Clear search"
       >
-        <FiX className="text-[#4b6b86] bg-[#fff]" />
+        <FiX className="text-ink-muted" />
       </button>
     )}
   </div>
 );
 
 /* ----------------------- profile completion modal ----------------------- */
+// Required step (phone + class), so the popup can't be dismissed.
 const ProfileCompletionModal = ({
   open,
   values,
@@ -41,12 +42,13 @@ const ProfileCompletionModal = ({
   errors = {},
   onValidate,
 }) => {
-  if (!open) return null;
-
+  // Hooks first — this used to return before useState (rules-of-hooks bug).
   const [touched, setTouched] = useState({
     phoneNumber: false,
     className: false,
   });
+
+  if (!open) return null;
 
   const classOptions = [
     { label: "Select class…", value: "" },
@@ -75,86 +77,56 @@ const ProfileCompletionModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-[92%] max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h3 className="text-xl font-semibold text-[#00497a] mb-1">
-          Complete your profile
-        </h3>
-        <p className="text-sm text-[#4b6b86] mb-4">
-          Please add your mobile number and class to continue.
-        </p>
+    <Modal open={open} dismissible={false} title="Complete your profile" size="md">
+      <p className="text-sm text-ink-muted mb-4">
+        Please add your mobile number and class to continue.
+      </p>
+      <div className="space-y-4">
+        <Field id="profile-phone" label="Mobile number (India)" error={phoneInvalid ? errors.phoneNumber : null}>
+          <input
+            id="profile-phone"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="10-digit mobile (starts with 6–9)"
+            className={`${inputClass} ${phoneInvalid ? "border-red-500 focus:ring-red-300" : ""}`}
+            value={values.phoneNumber}
+            onChange={handlePhoneChange}
+            onBlur={() => setTouchedField("phoneNumber")}
+          />
+        </Field>
 
-        <div className="space-y-4">
-          {/* Phone */}
-          <div>
-            <label className="block text-sm text-[#00497a] mb-1">
-              Mobile number (India)
-            </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              placeholder="10-digit mobile (starts with 6–9)"
-              className={[
-                "w-full rounded-lg px-3 py-2 text-black focus:outline-none",
-                phoneInvalid
-                  ? "border border-red-500 ring-1 ring-red-300 focus:ring-red-500"
-                  : "border border-[#cfe9fb] focus:ring-2 focus:ring-[#007acc]",
-              ].join(" ")}
-              value={values.phoneNumber}
-              onChange={handlePhoneChange}
-              onBlur={() => setTouchedField("phoneNumber")}
-            />
-            {phoneInvalid && (
-              <p className="mt-1 text-xs text-red-600">{errors.phoneNumber}</p>
-            )}
-          </div>
+        <Field id="profile-class" label="Class" error={classInvalid ? errors.className : null}>
+          <Select
+            id="profile-class"
+            invalid={classInvalid}
+            value={values.className}
+            onChange={(value) => handleClassChange({ target: { value } })}
+            onBlur={() => setTouchedField("className")}
+            options={classOptions.filter((o) => o.value)}
+            placeholder="Select class…"
+          />
+        </Field>
 
-          {/* Class */}
-          <div>
-            <label className="block text-sm text-[#00497a] mb-1">
-              Class
-            </label>
-            <select
-              className={[
-                "w-full rounded-lg px-3 py-2 bg-white text-black focus:outline-none",
-                classInvalid
-                  ? "border border-red-500 ring-1 ring-red-300 focus:ring-red-500"
-                  : "border border-[#cfe9fb] focus:ring-2 focus:ring-[#007acc]",
-              ].join(" ")}
-              value={values.className}
-              onChange={handleClassChange}
-              onBlur={() => setTouchedField("className")}
-            >
-              {classOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            {classInvalid && (
-              <p className="mt-1 text-xs text-red-600">{errors.className}</p>
-            )}
-          </div>
+        {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
 
-          {/* Server/top-level error */}
-          {error ? <div className="text-sm text-red-600">{error}</div> : null}
-
-          <button
-            onClick={onSubmit}
-            disabled={submitting}
-            className="w-full bg-[#007ACC] text-white font-semibold rounded-lg py-2 hover:opacity-95 disabled:opacity-60"
-          >
-            {submitting ? "Saving..." : "Save & continue"}
-          </button>
-        </div>
+        <Button fullWidth onClick={onSubmit} loading={submitting}>
+          {submitting ? "Saving..." : "Save & continue"}
+        </Button>
       </div>
-    </div>
+    </Modal>
   );
 };
 
 import { useSubscription } from "../../../contexts/SubscriptionContext";
 import PremiumPopup from "../../../components/PremiumPopup";
+import BannerComponent from "../../../components/user/BannerComponent";
+import DailyChallengeCard from "../test-series/DailyChallengeCard";
+import AskAiCard from "../../../components/ai/AskAiCard";
+import ContinuePracticeCard from "../../../components/ContinuePracticeCard";
+import TrialBanner from "../../../components/trial/TrialBanner";
+import ImprovementPlanPopup from "../../../components/ImprovementPlanPopup";
+import { Modal, Field, Button, inputClass, Select, BackButton } from "../../../components/ui";
 
 /* ----------------------- main dashboard ----------------------- */
 export default function Dashboard() {
@@ -266,6 +238,11 @@ export default function Dashboard() {
       icon: <LuNotebookPen className="inline mr-1" />,
       path: "/user/dashboard/test/portions",
     },
+    testSeries: {
+      label: "Test Series",
+      icon: <MdQuiz className="inline mr-1" />,
+      path: "/user/dashboard/test-series",
+    },
     study: {
       label: "Study Material",
       icon: <RiBook2Line className="inline mr-1" />,
@@ -274,15 +251,30 @@ export default function Dashboard() {
   };
 
   const getActiveTabFromUrl = () => {
+    if (location.pathname.includes("/test-series")) return "testSeries"; // before "/test"
     if (location.pathname.includes("/practice")) return "practice";
     if (location.pathname.includes("/test")) return "test";
     if (location.pathname.includes("/study")) return "study";
     return "practice";
   };
   const activeTab = getActiveTabFromUrl();
+  // Back only once the student has gone inside a tab (chapters, topics, …);
+  // on Home and on each tab's first screen there's nowhere to go back to.
+  const atTabRoot = ["/user/dashboard", ...Object.values(tabDetails).map((t) => t.path)]
+    .includes(location.pathname.replace(/\/+$/, ""));
 
   return (
     <div className="pt-6">
+      {/* Home banners (admin "HOME" section) — dashboard only */}
+      <BannerComponent section="HOME" />
+      {/* Today's test-series challenge (logged-in students; hidden when none) */}
+      <DailyChallengeCard className="mb-6" />
+      {/* General AI chat (logged-in students) */}
+      <AskAiCard className="mb-6" />
+      {/* Unfinished practice session saved in this browser */}
+      <ContinuePracticeCard className="mb-6" />
+      <TrialBanner className="mb-6" />
+      <ImprovementPlanPopup />
       {/* ✅ Profile completion modal */}
       <ProfileCompletionModal
         open={showProfileModal}
@@ -299,12 +291,7 @@ export default function Dashboard() {
       <div className="sticky top-0 z-50">
         {/* Mobile Header */}
         <div className="flex gap-3 items-center sm:hidden justify-between px-5 py-4 rounded-3xl bg-white shadow mb-2">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center px-3 py-1.5 rounded-xl bg-[#007ACC] text-white"
-          >
-            <HiArrowSmallLeft className="text-lg" />
-          </button>
+          {!atTabRoot && <BackButton iconOnly onClick={() => navigate(-1)} />}
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
@@ -314,14 +301,8 @@ export default function Dashboard() {
 
         {/* Desktop Header */}
         <div className="flex flex-col md:flex-row md:items-center rounded-4xl bg-white md:justify-between gap-3 px-5 py-6 shadow">
-          <div className="hidden sm:flex items-center space-x-4">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center px-3 py-1.5 rounded-xl bg-[#007ACC] text-white"
-            >
-              <HiArrowSmallLeft className="text-lg" />
-              <span className="ml-1">Back</span>
-            </button>
+          <div className="hidden sm:flex items-center space-x-4 md:min-w-[88px]">
+            {!atTabRoot && <BackButton onClick={() => navigate(-1)} />}
           </div>
           <div className="flex justify-between space-x-2 md:space-x-4">
             {Object.keys(tabDetails).map((tabKey) => {
@@ -329,10 +310,10 @@ export default function Dashboard() {
                 <button
                   key={tabKey}
                   disabled={false} // Don't actually disable, we want onClick to fire popup
-                  className={`px-4 py-2 rounded-3xl text-md font-semibold transform transition-all duration-200 
+                  className={`px-4 py-2 rounded-full text-md font-semibold transition-colors duration-200 
                     ${activeTab === tabKey
-                      ? "bg-[#007ACC] text-white shadow-md scale-105"
-                      : "bg-[#dff4ff] text-[#00497A] hover:bg-[#bfe7ff] hover:scale-105 active:scale-95"
+                      ? "bg-primary text-white shadow-sm"
+                      : "bg-primary-soft text-primary hover:bg-white hover:shadow-sm"
                     }
                   `}
                   onClick={() => {

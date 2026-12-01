@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom"; // ✅ replace next/navigation
-import { FaArrowLeft } from "react-icons/fa";
+import { BackButton } from "../ui";
 import UserDropdown from "../UserDropdown";
 import { getMe } from "../../utils/api";
 
@@ -39,19 +39,8 @@ const PracticeNavbar = () => {
       <div className="test_header flex justify-between">
         {/* Left section */}
         <div className="flex justify-center items-center gap-6">
-          <button
-            onClick={() => navigate(-1)} // ✅ back navigation
-            className="flex items-center px-3 py-1.5 rounded-xl 
-             bg-[#007ACC] border border-[#007ACC] 
-             text-[#fff] font-medium shadow-sm 
-             transition-all duration-200 cursor-pointer"
-          >
-            <FaArrowLeft />
-            <span className="pl-2">
-              Back
-            </span>
-          </button>
-          <h1 className="font-bold text-xl text-[#35095e] md:text-3xl">Practice</h1>
+          <BackButton onClick={() => navigate(-1)} />
+          <h1 className="text-xl md:text-2xl font-bold text-ink">Practice</h1>
         </div>
 
         {/* Logo */}

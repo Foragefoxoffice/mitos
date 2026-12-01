@@ -353,9 +353,9 @@ const ResultsByMonth = ({ results, selectedSubject }) => {
           className="relative w-full max-w-xs cursor-pointer"
           onClick={() => setIsMonthDropdownOpen(!isMonthDropdownOpen)}
         >
-          <div className="flex items-center justify-between px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-[#35095e] transition-colors duration-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-primary transition-colors duration-200">
             <div className="flex items-center">
-              <FiCalendar className="text-[#35095e] mr-3 text-lg" />
+              <FiCalendar className="text-primary mr-3 text-lg" />
               <span className="text-lg font-medium text-gray-800">
                 {formattedCurrentMonth}
               </span>
@@ -374,7 +374,7 @@ const ResultsByMonth = ({ results, selectedSubject }) => {
                   <div
                     key={month.key}
                     className={`px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors duration-150 ${
-                      selectedMonth === month.key ? "bg-[#35095e10]" : ""
+                      selectedMonth === month.key ? "bg-primary-soft" : ""
                     }`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -385,7 +385,7 @@ const ResultsByMonth = ({ results, selectedSubject }) => {
                     <span
                       className={`font-medium ${
                         selectedMonth === month.key
-                          ? "text-[#35095e]"
+                          ? "text-primary"
                           : "text-gray-700"
                       }`}
                     >
@@ -419,21 +419,21 @@ const ResultsByMonth = ({ results, selectedSubject }) => {
       <MonthSelector />
 
       <div key={selectedMonthData.monthKey} className="mb-6">
-        <div className="bg-[#FF5252] py-2 md:py-4 rounded-xl mb-6 flex items-center justify-center gap-2 px-3 md:gap-7">
+        <div className="bg-primary py-2 md:py-4 rounded-xl mb-6 flex items-center justify-center gap-2 px-3 md:gap-7">
           <img
             className="w-[10%] md:w-[auto]"
             src="/images/practice/report.png"
             alt=""
           />
-          <h2 className="text-lg md:text-3xl text-[#fff] font-bold">
+          <h2 className="text-lg md:text-3xl text-white font-bold">
             {selectedMonthData.monthLabel} Wrong Answer Analysis
           </h2>
         </div>
 
         <div className="grid gap-7 overflow-auto">
           {/* Chapter Analysis */}
-          <div className="p-6 border border-[#007ACC40] rounded-lg ">
-            <h3 className="text-xl text-[#000] font-bold mb-5">
+          <div className="p-6 border border-line rounded-xl ">
+            <h3 className="text-xl text-ink font-bold mb-5">
               Wrong Answer Analysis by Chapter
             </h3>
             <SubjectTabs
@@ -445,8 +445,8 @@ const ResultsByMonth = ({ results, selectedSubject }) => {
           </div>
 
           {/* Question Type Analysis */}
-          <div className="p-6 border border-[#007ACC40] rounded-lg">
-            <h3 className="text-xl text-[#000] font-bold mb-5">
+          <div className="p-6 border border-line rounded-xl">
+            <h3 className="text-xl text-ink font-bold mb-5">
               Wrong Answer Analysis by Question Type
             </h3>
             <SubjectTabs

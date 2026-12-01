@@ -1,13 +1,10 @@
 "use client";
 import Menu from "@/components/user/menu";
 import UserComponent from "@/components/user/navbar";
-import BannerComponent from "@/components/user/BannerComponent";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import useAuth from "@/contexts/useAuth";
 export default function DashboardLayout({ children }) {
   const pathname = usePathname();
-  useAuth();
   // Remove layout for the "test" page
   if (pathname === "/user/test") {
     return <> {children}</>;
@@ -26,10 +23,10 @@ export default function DashboardLayout({ children }) {
   }
 
   return (
-    <div className="flex h-screen overflow-y-hidden relative bg-[#F0F8FF]">
+    <div className="flex h-screen overflow-y-hidden relative bg-page">
       {/* Left Side */}
-      <div className=" w-[14%] md:w-[10%] lg:w-[16%] xl:[14%] md:p-6 p-2 pt-10 sidebar hidden md:block">
-        <div className="bg-white rounded-md hidden md:flex md:p-5">
+      <div className=" w-[14%] md:w-[10%] lg:w-[16%] xl:[14%] md:p-6 p-2 pt-10 sidebar hidden md:block h-screen overflow-y-auto">
+        <div className="bg-white rounded-xl hidden md:flex md:p-5">
           <a href="/user/dashboard">
             <Image
               src={"/images/logo/logo.png"}
@@ -39,7 +36,7 @@ export default function DashboardLayout({ children }) {
             />
           </a>
         </div>
-        <div className="bg-white rounded-md md:hidden ">
+        <div className="bg-white rounded-xl md:hidden ">
           <a href="/user/dashboard">
             <Image
               src={"/images/logo/logo1.png"}
@@ -72,13 +69,12 @@ export default function DashboardLayout({ children }) {
 
             <UserComponent />
           </div>
-          <BannerComponent />
           {children}
         </div>
         <footer className="w-full bg-white p-4 pt-5 text-center text-gray-600 ">
           <p className="text-sm">
             &copy; {new Date().getFullYear()}{" "}
-            <span className="text-[#017bcd]">Mitos Learning (OPC) Private Limited.</span> All
+            <span className="text-accent">Mitos Learning (OPC) Private Limited.</span> All
             rights reserved.
           </p>
         </footer>

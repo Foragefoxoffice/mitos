@@ -137,7 +137,9 @@ const SubjectTabs = ({ monthData = {}, section = "", orderedSubjects = [], group
       setChapterId(chapterData.chapterId);
     }
 
-    navigate("/user/practice");
+    navigate("/user/practice", {
+      state: { source: section === "resultsByType" ? "subjectType" : "chapter" },
+    });
   };
   const mergedChapterData = useMemo(() => {
     if (section !== "resultsByChapter") return monthData?.resultsByType || {};
@@ -169,9 +171,9 @@ const SubjectTabs = ({ monthData = {}, section = "", orderedSubjects = [], group
         {subjectsArray.map(({ key, label }) => (
           <button
             key={key}
-            className={`px-4 py-2 rounded text-md font-semibold whitespace-nowrap ${activeSubjectKey === key
-              ? "bg-[#31CA31] text-white"
-              : "bg-white text-[#35095e] border border-gray-200 hover:text-[#017bcd] duration-200"
+            className={`px-4 py-2 rounded-full text-md font-semibold whitespace-nowrap transition-colors ${activeSubjectKey === key
+              ? "bg-primary text-white"
+              : "bg-primary-soft text-primary hover:bg-white hover:shadow-sm"
               }`}
             onClick={() => setActiveSubjectKey(key)}
           >
@@ -183,7 +185,7 @@ const SubjectTabs = ({ monthData = {}, section = "", orderedSubjects = [], group
       <div className="bg-white rounded-lg overflow-hidden">
         <div className="table-scroll-container overflow-x-auto relative">
           <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-[#017ACC]">
+            <thead className="bg-primary">
               <tr>
                 <th className="px-4 py-2 text-left text-md font-medium text-white uppercase tracking-wider">
                   {section === "resultsByChapter" ? "Chapter" : "Type"}
@@ -219,7 +221,7 @@ const SubjectTabs = ({ monthData = {}, section = "", orderedSubjects = [], group
                           <svg className="w-full h-full" viewBox="0 0 50 50">
                             <circle className="text-gray-200" strokeWidth="5" stroke="currentColor" fill="transparent" r={20} cx="25" cy="25" />
                             <circle
-                              className="text-[#FF5252]"
+                              className="text-red-600"
                               strokeWidth="5"
                               strokeDasharray={2 * Math.PI * 20}
                               strokeDashoffset={2 * Math.PI * 20 - (parseFloat(accuracy) / 100) * 2 * Math.PI * 20}
@@ -236,15 +238,15 @@ const SubjectTabs = ({ monthData = {}, section = "", orderedSubjects = [], group
                         <p className="flex items-center">{chapter}</p>
                       </td>
 
-                      <td className="px-4 py-3 text-center text-[#282c35]">{attempted}</td>
-                      <td className="px-4 py-3 text-center text-[#282c35]">{correct}</td>
+                      <td className="px-4 py-3 text-center text-ink">{attempted}</td>
+                      <td className="px-4 py-3 text-center text-ink">{correct}</td>
                       <td className="px-4 py-3 text-center text-red-500">{wrong}</td>
-                      <td className="px-4 py-3 text-center text-blue-600">{accuracy}%</td>
+                      <td className="px-4 py-3 text-center text-primary font-semibold">{accuracy}%</td>
                       <td className="px-4 py-3 text-center text-red-600">{wrongAccuracy}%</td>
                       <td className="px-4 py-3 text-center">
                         <button
                           onClick={() => handlePracticeNavigation(chapter, metrics)}
-                          className="px-3 py-1 bg-[#31CA31] text-white rounded-full hover:bg-[#16a34a] transition-colors"
+                          className="px-3 py-1 bg-primary text-white rounded-xl hover:bg-primary-hover transition-colors"
                         >
                           Practice
                         </button>

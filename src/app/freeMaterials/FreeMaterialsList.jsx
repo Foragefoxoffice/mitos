@@ -104,7 +104,7 @@ const FreeMaterialsList = () => {
 
                         <button
                             onClick={() => setShowSuccess(false)}
-                            className="mt-6 w-full py-3 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700"
+                            className="mt-6 w-full py-3 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-hover"
                         >
                             Awesome
                         </button>
@@ -135,7 +135,7 @@ const FreeMaterialsList = () => {
             <div className="px-4 py-8 md:py-12 mx-auto">
                 {loading ? (
                     <div className="flex justify-center items-center mt-16">
-                        <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
                     </div>
                 ) : materials.length === 0 ? (
                     <div className="flex flex-col justify-center items-center mt-24">
@@ -148,10 +148,10 @@ const FreeMaterialsList = () => {
                     <>
                         {/* TITLE */}
                         <div className="mb-6">
-                            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">
+                            <h2 className="text-xl md:text-2xl font-bold text-ink">
                                 Free Study Materials
                             </h2>
-                            <p className="text-gray-600 text-sm md:text-base">
+                            <p className="text-sm text-ink-muted mt-0.5">
                                 Tap a material to view or download
                             </p>
                         </div>
@@ -161,15 +161,15 @@ const FreeMaterialsList = () => {
                             {materials.map((item) => (
                                 <div
                                     key={item.id}
-                                    className="bg-white p-5 rounded-2xl shadow-md hover:shadow-xl transition-all border border-gray-200 hover:border-blue-300 group"
+                                    className="bg-white p-5 rounded-2xl shadow-md hover:shadow-xl transition-all border border-gray-200 hover:border-primary/40 group"
                                 >
                                     <div className="flex items-center mb-4">
-                                        <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mr-4 group-hover:scale-110 transition">
-                                            <IoDocumentTextOutline size={24} className="text-blue-600" />
+                                        <div className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center mr-4 group-hover:scale-110 transition">
+                                            <IoDocumentTextOutline size={24} className="text-primary" />
                                         </div>
 
                                         <div className="flex-1">
-                                            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 transition">
+                                            <h3 className="font-semibold text-gray-900 group-hover:text-primary transition">
                                                 {item.title}
                                             </h3>
                                             <p className="text-gray-500 text-sm">PDF Document</p>
@@ -179,7 +179,7 @@ const FreeMaterialsList = () => {
                                     <div className="flex gap-3 mt-3">
                                         <button
                                             onClick={() => handleView(item)}
-                                            className="flex-1 flex items-center justify-center py-2.5 border border-blue-600 bg-blue-50 text-blue-600 rounded-xl gap-2 font-semibold hover:bg-blue-100 transition"
+                                            className="flex-1 flex items-center justify-center py-2.5 border border-primary bg-primary-soft text-primary rounded-xl gap-2 font-semibold hover:bg-primary-soft transition"
                                         >
                                             <IoEyeOutline size={20} />
                                             View
@@ -188,7 +188,7 @@ const FreeMaterialsList = () => {
                                         <button
                                             onClick={() => handleDownload(item)}
                                             disabled={downloadingId === item.id}
-                                            className="flex-1 flex items-center justify-center py-2.5 bg-blue-600 text-white rounded-xl gap-2 font-semibold hover:bg-blue-700 disabled:opacity-50"
+                                            className="flex-1 flex items-center justify-center py-2.5 bg-primary text-white rounded-xl gap-2 font-semibold hover:bg-primary-hover disabled:opacity-50"
                                         >
                                             {downloadingId === item.id ? (
                                                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />

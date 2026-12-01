@@ -12,10 +12,13 @@ import {
   FiMenu,
   FiX,
   FiTarget,
-  FiFileText,
   FiClipboard,
+  FiXCircle,
+  FiMessageCircle,
 } from "react-icons/fi";
 import { getMe } from "../../utils/api";
+import { MdQuiz } from "react-icons/md";
+import { accessFromUser } from "../../utils/subscriptionStatus";
 
 const navItems = [
   {
@@ -32,6 +35,24 @@ const navItems = [
         icon: <FiAward size={18} />,
         href: "/user/free-materials",
         allowedRoles: ["guest", "user", "admin"],
+      },
+      {
+        title: "Test Series",
+        icon: <MdQuiz size={18} />,
+        href: "/user/test-series",
+        allowedRoles: ["user", "admin"],
+      },
+      {
+        title: "Ask Mitos AI",
+        icon: <FiMessageCircle size={18} />,
+        href: "/user/dashboard?ai=1",
+        allowedRoles: ["user", "admin"],
+      },
+      {
+        title: "Error Book",
+        icon: <FiXCircle size={18} />,
+        href: "/user/error-book",
+        allowedRoles: ["user", "admin"],
       },
       {
         title: "My Tests",
@@ -67,12 +88,6 @@ const navItems = [
         title: "FAQ's",
         icon: <FiHelpCircle size={18} />,
         href: "/user/faq",
-        allowedRoles: ["user", "admin"],
-      },
-      {
-        title: "News",
-        icon: <FiFileText size={18} />,
-        href: "/user/news",
         allowedRoles: ["user", "admin"],
       },
       {
@@ -148,7 +163,7 @@ const Menu = () => {
         >
           <button
             onClick={toggleMobileMenu}
-            className="p-2 rounded-lg bg-purple-700 text-white focus:outline-none"
+            className="p-2 rounded-xl bg-primary text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {isMobileMenuOpen ? <FiX size={24} /> : <FiMenu size={24} />}
           </button>
@@ -164,7 +179,7 @@ const Menu = () => {
             : "-translate-x-full"
           }
           md:translate-x-0 transition-transform duration-300 ease-in-out
-          text-white h-screen
+          text-white h-screen overflow-y-auto md:h-auto md:overflow-visible
         `}
       >
         <div className="space-y-1 pt-16 md:pt-6">
@@ -176,12 +191,13 @@ const Menu = () => {
 
                   // EXTRA RESTRICTION FOR 'REGISTERED' USERS (Not Premium/Trial)
                   // Use DB status
-                  const status = user?.status ? user.status.toUpperCase() : 'REGISTERED';
-                  const isPremiumOrTrial = status === 'PREMIUM' || status === 'TRIALED' || status === 'TRIAL';
+                  // Expired trial = not premium (utils/subscriptionStatus.js).
+                  const isPremiumOrTrial = accessFromUser(user).isPremium;
 
                   // If registered (not premium/trial), only allow 'Home' and 'Free Materials'
                   if (!isPremiumOrTrial && userRole !== 'guest') {
-                    const alwaysOpen = ["/user/dashboard", "/user/free-materials"];
+                    // Test Series is its own product (free first test) — open to every logged-in student
+                    const alwaysOpen = ["/user/dashboard", "/user/free-materials", "/user/test-series"];
                     if (!alwaysOpen.includes(item.href)) {
                       isAllowed = false;
                     }
@@ -194,28 +210,18 @@ const Menu = () => {
                       onClick={() => {
                         if (isMobile) setIsMobileMenuOpen(false);
                       }}
-                      className={`flex items-center gap-3 pt-3 pb-3 px-3 rounded-lg  group
-                        transition-all duration-300 ease-in-out
+                      className={`flex items-center gap-3 py-3 px-3 mb-2 rounded-xl group
+                        transition-colors duration-200
                         ${isActive(item.href)
-                          ? "bg-white text-black font-bold mb-2"
-                          : "hover:bg-white mb-2"
+                          ? "bg-white font-bold"
+                          : "hover:bg-white/10"
                         }
                       `}
                     >
-                      <span
-                        className={`transition-all duration-300 ease-in-out ${isActive(item.href)
-                          ? "text-[#000] font-bold"
-                          : "text-white group-hover:text-black group-hover:font-bold"
-                          }`}
-                      >
+                      <span className={isActive(item.href) ? "text-primary" : "text-white/85 group-hover:text-white"}>
                         {item.icon}
                       </span>
-                      <span
-                        className={`transition-all duration-300 ease-in-out ${isActive(item.href)
-                          ? "text-[#000] font-bold"
-                          : "text-white group-hover:text-black group-hover:font-bold"
-                          }`}
-                      >
+                      <span className={isActive(item.href) ? "text-primary font-bold" : "text-white/85 group-hover:text-white"}>
                         {item.title}
                       </span>
                     </a>
@@ -223,10 +229,10 @@ const Menu = () => {
                     <button
                       key={item.title}
                       onClick={handlePremiumClick}
-                      className={`w-full navbutton flex justify-baseline gap-2 items-center pt-3 mb-3 pb-3 px-2 rounded-lg group
-                        transition-all duration-300 ease-in-out ${isActive(item.href)
-                          ? "bg-white text-[#35095E]"
-                          : "text-white hover:bg-purple-800"
+                      className={`w-full navbutton flex justify-baseline gap-2 items-center py-3 mb-2 px-3 rounded-xl group
+                        transition-colors duration-200 ${isActive(item.href)
+                          ? "bg-white text-primary"
+                          : "text-white hover:bg-white/10"
                         } 
                         ${isMobileMenuOpen ? " mx-2 w-[90%]" : " mx-0"}
                         opacity-50`}
@@ -234,7 +240,7 @@ const Menu = () => {
                       <span className="text-white text-[12px]">{item.icon}</span>
                       <span className="text-white text-[13px]">
                         {item.title}
-                        <span className="text-[12px] ml-2 text-xs text-yellow-300">
+                        <span className="ml-2 text-xs text-amber-300">
                           (Locked)
                         </span>
                       </span>
@@ -255,7 +261,7 @@ const Menu = () => {
       {/* Overlay for mobile */}
       {isMobile && isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-60 md:hidden"
+          className="fixed inset-0 bg-black/50 z-60 md:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}

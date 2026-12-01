@@ -12,10 +12,15 @@ export default function NewsListPage() {
   const [totalPages, setTotalPages] = useState(1);
   const itemsPerPage = 6;
 
+  // Retry calls this again (it used to only clear the error, leaving an
+  // empty list).
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     const fetchNews = async () => {
       try {
         setLoading(true);
+        setError(null);
         const response = await fetch(`https://mitoslearning.in/api/news`);
 
         if (!response.ok) {
@@ -48,7 +53,7 @@ export default function NewsListPage() {
     };
 
     fetchNews();
-  }, []);
+  }, [reloadKey]);
 
   const paginatedNews = newsList.slice(
     (currentPage - 1) * itemsPerPage,
@@ -87,10 +92,10 @@ export default function NewsListPage() {
         </div>
         <button
           onClick={() => {
-            setError(null);
             setCurrentPage(1);
+            setReloadKey((k) => k + 1);
           }}
-          className="mt-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          className="mt-4 px-4 py-2 bg-primary text-white rounded hover:bg-primary-hover"
         >
           Retry
         </button>
@@ -132,7 +137,7 @@ export default function NewsListPage() {
                   </div>
                 )}
                 <div className="p-6">
-                  <h2 className="text-xl text-[#35095E] font-bold line-clamp-2 mb-2">
+                  <h2 className="text-xl text-primary font-bold line-clamp-2 mb-2">
                     {news.title || "Untitled News"}
                   </h2>
                   <p className="text-gray-500 text-sm mb-3">
@@ -149,7 +154,7 @@ export default function NewsListPage() {
                   />
                   <Link
                     to={`/user/news/${news._id}`}
-                    className="inline-flex items-center text-[#35095E] hover:text-[#35095E] mt-2"
+                    className="inline-flex items-center text-primary hover:text-primary mt-2"
                   >
                     Read more <ArrowRight size={16} className="ml-1" />
                   </Link>
@@ -175,7 +180,7 @@ export default function NewsListPage() {
                       key={page}
                       onClick={() => handlePageChange(page)}
                       className={`px-3 py-1 rounded-md border ${currentPage === page
-                        ? "bg-blue-500 text-white border-blue-500"
+                        ? "bg-primary text-white border-primary"
                         : "border-gray-300 hover:bg-gray-100"
                         }`}
                     >

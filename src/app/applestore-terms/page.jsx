@@ -131,7 +131,7 @@ const termsSections = [
         </li>
         <li>
           Promotional messages may be sent; you can opt out by emailing{" "}
-          <a href="mailto:support@mitoslearning.in" className="text-blue-600">
+          <a href="mailto:support@mitoslearning.in" className="text-primary-muted">
             support@mitoslearning.in
           </a>
           .
@@ -193,7 +193,7 @@ const termsSections = [
       <ul className="list-disc pl-5 space-y-2">
         <li>
           Users may request account deletion via email to{" "}
-          <a href="mailto:support@mitoslearning.in" className="text-blue-600">
+          <a href="mailto:support@mitoslearning.in" className="text-primary-muted">
             support@mitoslearning.in
           </a>
         </li>
@@ -239,14 +239,14 @@ const termsSections = [
           Email:{" "}
           <a
             href="mailto:support@mitoslearning.in"
-            className="text-blue-600 underline"
+            className="text-primary-muted underline"
           >
             support@mitoslearning.in
           </a>
         </p>
         <p>
           Phone:{" "}
-          <a href="tel:9344201653" className="text-blue-600 underline">
+          <a href="tel:9344201653" className="text-primary-muted underline">
             9344201653
           </a>
         </p>
@@ -263,10 +263,10 @@ const termsSections = [
 
 export default function TermsAndConditions() {
   return (
-    <div className="min-h-screen relative font-sans bg-gradient-to-b from-blue-50 via-white to-blue-50">
+    <div className="min-h-screen relative font-sans bg-gradient-to-b from-primary-soft via-white to-primary-soft">
       {/* Background Blobs */}
-      <div className="absolute top-0 left-0 w-80 h-80 bg-blue-200/40 rounded-full blur-3xl -z-10" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200/40 rounded-full blur-3xl -z-10" />
+      <div className="absolute top-0 left-0 w-80 h-80 bg-primary-muted/15 rounded-full blur-3xl -z-10" />
+      <div className="absolute bottom-0 right-0 w-96 h-96 bg-primary-muted/15 rounded-full blur-3xl -z-10" />
 
       {/* Header */}
       <motion.div
@@ -275,7 +275,7 @@ export default function TermsAndConditions() {
         transition={{ duration: 1 }}
         className="pt-20 pb-12 px-6 text-center"
       >
-        <h1 className="text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-600 drop-shadow-md">
+        <h1 className="text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary via-primary-muted to-purple-600 drop-shadow-md">
           Terms & Conditions
         </h1>
         <p className="mt-4 text-gray-600 max-w-3xl mx-auto">
@@ -296,8 +296,8 @@ export default function TermsAndConditions() {
             transition={{ duration: 0.6, delay: index * 0.1 }}
             className="mb-8 p-8 bg-white/70 backdrop-blur-lg rounded-2xl shadow-lg border border-gray-200 hover:shadow-2xl transition-all duration-300"
           >
-            <h2 className="text-2xl md:text-3xl font-bold text-blue-700 mb-4 flex items-center gap-2">
-              <span className="w-2 h-8 bg-gradient-to-b from-blue-500 to-indigo-600 rounded-full"></span>
+            <h2 className="text-2xl md:text-3xl font-bold text-primary mb-4 flex items-center gap-2">
+              <span className="w-2 h-8 bg-gradient-to-b from-primary-muted to-primary-muted rounded-full"></span>
               {section.title}
             </h2>
             <div className="text-gray-700 leading-relaxed">

@@ -90,7 +90,7 @@ export default function TestTopics({
 
   return (
     <div className="p-6">
-      <h1 className="text-xl font-bold mb-4">Attempt by Topic</h1>
+      <h1 className="text-xl md:text-2xl font-bold text-ink mb-4">Attempt by Topic</h1>
 
       {loading && <CommonLoader />}
       {error && <p className="text-red-500">{error}</p>}

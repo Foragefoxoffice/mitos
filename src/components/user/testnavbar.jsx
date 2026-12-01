@@ -33,7 +33,7 @@ const TestNavbar = () => {
   return (
     <div>
       <div className="test_header flex justify-between items-center">
-        <h1 className="font-bold text-2xl text-[#35095e] md:text-3xl">Test</h1>
+        <h1 className="text-xl md:text-2xl font-bold text-ink">Test</h1>
 
         {/* ✅ Regular <img> instead of Next.js <Image> */}
         <a href="/user/dashboard">

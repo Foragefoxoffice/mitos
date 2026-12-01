@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { SUBJECT_HEX, DONUT_TRACK } from "../../../utils/chartColors";
+import { recentTests } from "@/utils/scorePredict";
 import { fetchResultByUser } from "@/utils/api";
 import CommonLoader from "../../../components/commonLoader";
 
@@ -28,33 +30,22 @@ const parseSubjectName = (s = "") => {
   let subject = null;
   if (t.includes("physics")) subject = "Physics";
   else if (t.includes("chemistry")) subject = "Chemistry";
-  else if (t.includes("biology")) subject = "Biology";
+  else if (t.includes("biology") || t.includes("botany") || t.includes("zoology")) subject = "Biology";
 
   return { grade, subject };
 };
 
 const SUBJECTS = ["Physics", "Chemistry", "Biology"];
+// Same subject colours as the rest of the app (theme tokens / chartColors).
 const SUBJECT_COLORS = {
-  Physics: {
-    main: "#7C3AED",
-    bg: "from-violet-500/20 to-violet-500/10",
-    ring: "#7C3AED",
-  },
-  Chemistry: {
-    main: "#F59E0B",
-    bg: "from-amber-500/20 to-amber-500/10",
-    ring: "#F59E0B",
-  },
-  Biology: {
-    main: "#10B981",
-    bg: "from-emerald-500/20 to-emerald-500/10",
-    ring: "#10B981",
-  },
+  Physics: { main: SUBJECT_HEX.Physics, bg: "from-phy11/20 to-phy11/10", ring: SUBJECT_HEX.Physics },
+  Chemistry: { main: SUBJECT_HEX.Chemistry, bg: "from-chem11/20 to-chem11/10", ring: SUBJECT_HEX.Chemistry },
+  Biology: { main: SUBJECT_HEX.Biology, bg: "from-bio11/20 to-bio11/10", ring: SUBJECT_HEX.Biology },
 };
 const FACTOR = { Physics: 1.8, Chemistry: 1.8, Biology: 3.6 };
 
 /* ================== UI bits ================== */
-const Donut = ({ value = 0, size = 92, stroke = 10, color = "#7C3AED" }) => {
+const Donut = ({ value = 0, size = 92, stroke = 10, color = SUBJECT_HEX.Physics }) => {
   const v = Math.max(0, Math.min(100, value));
   const r = (size - stroke) / 2;
   const C = 2 * Math.PI * r;
@@ -70,7 +61,7 @@ const Donut = ({ value = 0, size = 92, stroke = 10, color = "#7C3AED" }) => {
         cx={size / 2}
         cy={size / 2}
         r={r}
-        stroke="#ECEAF6"
+        stroke={DONUT_TRACK}
         strokeWidth={stroke}
         fill="none"
       />
@@ -91,7 +82,7 @@ const Donut = ({ value = 0, size = 92, stroke = 10, color = "#7C3AED" }) => {
         y="50%"
         textAnchor="middle"
         dominantBaseline="middle"
-        className="fill-[#1F1147]"
+        className="fill-primary"
         style={{ fontWeight: 800, fontSize: 14 }}
       >
         {round(v)}%
@@ -101,7 +92,7 @@ const Donut = ({ value = 0, size = 92, stroke = 10, color = "#7C3AED" }) => {
 };
 
 const StatPill = ({ label, value }) => (
-  <div className="px-3 py-1.5 rounded-full text-sm font-medium bg-white/70 border border-white/60 shadow-sm text-[#2A175C]">
+  <div className="px-3 py-1.5 rounded-full text-sm font-medium bg-white/70 border border-white/60 shadow-sm text-primary">
     {label}: <b className="ml-1">{value}</b>
   </div>
 );
@@ -113,10 +104,10 @@ const SubjectCard = ({ subject, acc11, acc12, avgAcc, score }) => {
       <div
         className={`absolute inset-0 blur-xl opacity-60 bg-gradient-to-br ${c.bg} rounded-3xl scale-95 group-hover:scale-100 transition-transform`}
       />
-      <div className="relative bg-white rounded-3xl border border-[#E8E3FF] p-5 shadow-[0_8px_30px_rgb(2,0,80,0.06)] transition-transform group-hover:-translate-y-0.5">
+      <div className="relative bg-white rounded-3xl border border-primary-soft p-5 shadow-[0_8px_30px_rgb(2,0,80,0.06)] transition-transform group-hover:-translate-y-0.5">
         <div className="flex items-start justify-between mb-4">
-          <h3 className="font-semibold text-[#2A175C]">{subject}</h3>
-          {/* <span className="text-xs px-2 py-1 rounded-lg bg-[#F5F3FF] text-[#6D28D9] border border-[#E8E3FF]">
+          <h3 className="font-semibold text-primary">{subject}</h3>
+          {/* <span className="text-xs px-2 py-1 rounded-lg bg-primary-soft text-primary border border-primary-soft">
             factor × {FACTOR[subject]}
           </span> */}
         </div>
@@ -126,7 +117,7 @@ const SubjectCard = ({ subject, acc11, acc12, avgAcc, score }) => {
           <div className="flex-1">
             <p className="text-md text-gray-500">Estimated {subject} Score</p>
             <div className="mt-3 inline-flex items-center gap-2">
-              <span className="text-2xl font-extrabold text-[#2A175C] leading-none">
+              <span className="text-2xl font-extrabold text-primary leading-none">
                 {round(score)}
               </span>
               <span className="text-[14px] text-gray-500">
@@ -185,7 +176,8 @@ export default function NeetScorePredictorPage() {
         setError("");
         const res = await fetchResultByUser(parseInt(id, 10));
         const data = Array.isArray(res?.data) ? res.data : [];
-        if (alive) setTests(data);
+        // Last 30 days, like the app (falls back to all tests if none are recent)
+        if (alive) setTests(recentTests(data));
       } catch (e) {
         if (alive)
           setError("Could not fetch your test results. Please try again.");
@@ -205,18 +197,21 @@ export default function NeetScorePredictorPage() {
       Chemistry: { "11th": { a: 0, c: 0 }, "12th": { a: 0, c: 0 } },
       Biology: { "11th": { a: 0, c: 0 }, "12th": { a: 0, c: 0 } },
     };
+    // Pooled per subject, any grade (same maths as the app's ScorePredictorPopup)
+    const P = { Physics: { a: 0, c: 0 }, Chemistry: { a: 0, c: 0 }, Biology: { a: 0, c: 0 } };
     let subjectRows = 0;
 
     for (const t of tests) {
       const bySubject = parseJSON(t?.resultsBySubject);
       for (const item of Object.values(bySubject || {})) {
         const { grade, subject } = parseSubjectName(item?.subjectName);
-        if (!subject || !grade) continue;
+        if (!subject) continue;
 
-        const attempted =
-          Number(item?.attempted) ||
-          (Number(item?.correct) || 0) + (Number(item?.wrong) || 0);
         const correct = Number(item?.correct) || 0;
+        const attempted = correct + (Number(item?.wrong) || 0);
+        P[subject].a += attempted;
+        P[subject].c += correct;
+        if (!grade) continue;
 
         T[subject][grade].a += attempted;
         T[subject][grade].c += correct;
@@ -236,11 +231,10 @@ export default function NeetScorePredictorPage() {
       Biology: pct(T.Biology["12th"].c, T.Biology["12th"].a),
     };
 
-    // Subject accuracy = average of available grades (if one grade is missing, use the available one)
-    const avgAcc = (s) => {
-      const vals = [acc11[s], acc12[s]].filter((v) => v > 0);
-      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-    };
+    // Subject accuracy = correct / attempted across ALL its answers (11th, 12th
+    // and grade-less, e.g. test series). Was: average of the two grades,
+    // skipping a 0% grade — which inflated the prediction vs the app.
+    const avgAcc = (s) => pct(P[s].c, P[s].a);
     const avg = {
       Physics: avgAcc("Physics"),
       Chemistry: avgAcc("Chemistry"),
@@ -297,7 +291,7 @@ export default function NeetScorePredictorPage() {
           </p>
           <a
             href="/user/dashboard/test/portions"
-            className="mt-6 px-6 py-2 bg-[#35095e] text-white font-medium rounded-lg hover:bg-[#35095e]/80 transition"
+            className="mt-6 px-6 py-2 bg-primary text-white font-medium rounded-lg hover:bg-primary/80 transition"
           >
             Take the Test
           </a>
@@ -322,7 +316,7 @@ export default function NeetScorePredictorPage() {
           </p>
           <a
             href="/user/dashboard"
-            className="mt-6 px-6 py-2 bg-[#2A175C] text-white font-medium rounded-lg hover:bg-[#2A175C]/90"
+            className="mt-6 px-6 py-2 bg-primary text-white font-medium rounded-lg hover:bg-primary-hover"
           >
             Practice Now
           </a>
@@ -335,14 +329,14 @@ export default function NeetScorePredictorPage() {
   return (
     <div className=" ">
       {/* Hero */}
-      <header className="bg-gradient-to-br from-[#EBDDFF] to-[#F4F0FF] border-b border-[#E8E3FF]">
+      <header className="bg-gradient-to-br from-primary-soft to-page border-b border-primary-soft">
         <div className="max-w-6xl mx-auto px-4 py-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-[#2A175C]">
+              <h1 className="text-xl md:text-2xl font-bold text-ink">
                 NEET Score Predictor
               </h1>
-              <p className="text-sm text-[#2A175C]/70 mt-1">
+              <p className="text-sm text-ink-muted mt-0.5">
                 Based on your 11th & 12th accuracy per subject from test
                 history.
               </p>
@@ -355,10 +349,10 @@ export default function NeetScorePredictorPage() {
           </div>
 
           {/* Summary Card */}
-          <div className="mt-5 bg-white border border-[#E8E3FF] rounded-3xl p-5 shadow-[0_8px_30px_rgb(2,0,80,0.06)]">
+          <div className="mt-5 bg-white border border-primary-soft rounded-3xl p-5 shadow-[0_8px_30px_rgb(2,0,80,0.06)]">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#2A175C] text-white flex items-center justify-center shadow-md">
+                <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-md">
                   <svg width="22" height="22" viewBox="0 0 24 24">
                     <path
                       d="M4 12h16M4 6h10M4 18h7"
@@ -370,7 +364,7 @@ export default function NeetScorePredictorPage() {
                 </div>
                 <div>
                   <p className="text-xs text-gray-500">Predicted Total</p>
-                  <div className="text-2xl font-extrabold text-[#2A175C] leading-none">
+                  <div className="text-2xl font-extrabold text-primary leading-none">
                     {view.total}{" "}
                     <span className="text-sm font-bold text-gray-500">
                       / 720
@@ -386,14 +380,14 @@ export default function NeetScorePredictorPage() {
                     className="px-3 py-2 bg-gray-50 rounded-xl border border-gray-200 text-sm flex items-center justify-between gap-3"
                   >
                     <span className="text-gray-600">{s}</span>
-                    <b className="text-[#2A175C]">{view.scores[s]}</b>
+                    <b className="text-primary">{view.scores[s]}</b>
                   </div>
                 ))}
               </div>
 
               <a
                 href="/user/dashboard"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#2A175C] text-white hover:bg-[#2A175C]/90 shadow-sm"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary-hover shadow-sm"
               >
                 Improve Score
                 <svg
@@ -433,8 +427,8 @@ export default function NeetScorePredictorPage() {
 
         {/* Formula + Notes */}
         <section className="mt-8">
-          <div className="bg-white border border-[#E8E3FF] rounded-3xl p-5">
-            <h3 className="font-semibold text-[#2A175C]">How we calculate</h3>
+          <div className="bg-white border border-primary-soft rounded-3xl p-5">
+            <h3 className="font-semibold text-primary">How we calculate</h3>
             <ul className="list-disc ml-5 mt-2 text-sm text-gray-700 space-y-1">
               <li>
                 <b>11th Accuracy</b> and <b>12th Accuracy</b> are computed per

@@ -166,9 +166,9 @@ export default function TestSubject() {
     };
 
     const bgColors = {
-        Biology: "bg-[#32CD32]",
-        Physics: "bg-[#B57170]",
-        Chemistry: "bg-[#E1AD01]",
+        Biology: "bg-bio11",
+        Physics: "bg-phy11",
+        Chemistry: "bg-chem11",
     };
 
     const noMatches =
@@ -181,11 +181,11 @@ export default function TestSubject() {
         <div className="py-6 relative">
             {/* Info Box */}
             <div className="mb-4">
-                <div className="flex items-center gap-3 rounded-xl border border-purple-200 bg-purple-50 p-3 md:p-4">
-                    <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-purple-600">
+                <div className="flex items-center gap-3 rounded-xl border border-line bg-primary-soft p-3 md:p-4">
+                    <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary">
                         <FiInfo className="h-5 w-5 text-white" />
                     </div>
-                    <p className="text-sm md:text-base text-purple-900">
+                    <p className="text-sm md:text-base text-primary">
                         <span className="font-semibold">Key Info:</span> Each NCERT detail
                         is framed in{" "}
                         <span className="font-semibold">10+ different question types</span>.
@@ -247,7 +247,7 @@ export default function TestSubject() {
                                                                         .map(([chapterId, chapterName]) => (
                                                                             <div
                                                                                 key={chapterId}
-                                                                                className="flex items-center bg-[#DFF4FF] text-[#007ACC] px-3 py-1 rounded-full text-sm font-medium shadow-sm"
+                                                                                className="flex items-center bg-primary-soft text-primary px-3 py-1 rounded-full text-sm font-medium"
                                                                             >
                                                                                 {chapterName}
                                                                                 <button
@@ -258,7 +258,7 @@ export default function TestSubject() {
                                                                                             chapterName
                                                                                         )
                                                                                     }
-                                                                                    className="ml-2 h-5 w-5 bg-[#007ACC] rounded-full text-[#fff]"
+                                                                                    className="ml-2 h-5 w-5 bg-accent rounded-full text-white"
                                                                                 >
                                                                                     &times;
                                                                                 </button>
@@ -269,7 +269,7 @@ export default function TestSubject() {
                                                     )}
 
                                                 {/* Select All */}
-                                                <div className="flex w-40 items-center mb-4 bg-[#DFF4FF] rounded-full px-4 py-2">
+                                                <div className="flex w-40 items-center mb-4 bg-primary-soft rounded-full px-4 py-2">
                                                     <input
                                                         type="checkbox"
                                                         checked={allSelectedVisible}
@@ -279,9 +279,9 @@ export default function TestSubject() {
                                                                 visibleChapters
                                                             )
                                                         }
-                                                        className="w-4 h-4 border-2 border-blue-500"
+                                                        className="w-4 h-4 border-2 border-primary accent-primary"
                                                     />
-                                                    <label className="ml-2 font-medium text-[#004C7F]">
+                                                    <label className="ml-2 font-medium text-primary">
                                                         Select All
                                                     </label>
                                                 </div>
@@ -325,7 +325,7 @@ export default function TestSubject() {
                     <div className="mt-10 text-center">
                         <button
                             onClick={handleStart}
-                            className="px-8 py-3 bg-[#31CA31] text-white rounded-full font-medium shadow hover:bg-green-600 cursor-pointer"
+                            className="px-8 py-3 bg-primary text-white rounded-xl font-semibold shadow-sm hover:bg-primary-hover cursor-pointer"
                         >
                             Take Your Test
                         </button>
@@ -335,7 +335,7 @@ export default function TestSubject() {
                     {showLimitPopup && (
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                             <div className="bg-white rounded-xl w-full max-w-lg shadow-lg overflow-hidden relative">
-                                <div className="bg-[#007ACC] text-white text-center text-md md:text-3xl font-semibold py-6">
+                                <div className="bg-accent text-white text-center text-md md:text-3xl font-semibold py-6">
                                     Select Number Of Questions
                                 </div>
 
@@ -346,15 +346,15 @@ export default function TestSubject() {
                                             <div
                                                 key={val}
                                                 onClick={() => setQuestionLimit(val)}
-                                                className={`flex bg-[#F0F8FF] items-center px-6 py-6 rounded-lg cursor-pointer border transition-all ${isSelected
-                                                        ? "border-[#007ACC] text-[#000] bg-blue-50 shadow-sm"
+                                                className={`flex bg-page items-center px-6 py-6 rounded-lg cursor-pointer border transition-all ${isSelected
+                                                        ? "border-primary text-ink bg-primary-soft shadow-sm"
                                                         : "border-gray-200 text-gray-700 hover:bg-gray-50"
                                                     }`}
                                             >
                                                 <div className="flex items-center space-x-3">
                                                     <div
                                                         className={`w-5 h-5 flex items-center justify-center rounded border ${isSelected
-                                                                ? "bg-blue-600 border-blue-600"
+                                                                ? "bg-primary border-primary"
                                                                 : "border-gray-300"
                                                             }`}
                                                     >
@@ -382,13 +382,13 @@ export default function TestSubject() {
                                 <div className="px-6 py-4 flex justify-between">
                                     <button
                                         onClick={() => setShowLimitPopup(false)}
-                                        className="px-12 py-2 bg-[#CDEFE3] text-[#068457] rounded-full font-medium cursor-pointer"
+                                        className="px-10 py-2 bg-surface border border-line text-primary rounded-xl font-semibold hover:bg-primary-soft cursor-pointer"
                                     >
                                         Back
                                     </button>
                                     <button
                                         onClick={confirmStartTest}
-                                        className="px-4 py-2 bg-[#31CA31] text-white rounded-full font-medium shadow hover:bg-green-600 cursor-pointer"
+                                        className="px-6 py-2 bg-primary text-white rounded-xl font-semibold shadow-sm hover:bg-primary-hover cursor-pointer"
                                     >
                                         Start Test
                                     </button>

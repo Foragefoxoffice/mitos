@@ -240,7 +240,7 @@ export default function QuestiontypePage() {
   const startTest = () => {
     if (selectedQuestionTypes.length > 0) {
       // 👇 route updated to dashboard practice
-      navigate(`/user/practice`);
+      navigate(`/user/practice`, { state: { source: "types" } });
     } else {
       alert("Please select at least one question type.");
     }
@@ -252,7 +252,7 @@ export default function QuestiontypePage() {
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-xl font-bold text-[#017bcd] mb-4">
+        <h1 className="text-xl md:text-2xl font-bold text-ink mb-4">
           Attempt by Question Type
         </h1>
       </div>
@@ -274,8 +274,8 @@ export default function QuestiontypePage() {
                       id="selectAll"
                       checked={selectAll}
                       onChange={handleSelectAll}
-                      className="appearance-none rounded-full border border-blue-600
-                                 checked:bg-blue-600 checked:border-blue-600
+                      className="appearance-none rounded-full border border-primary
+                                 checked:bg-primary checked:border-primary
                                  relative cursor-pointer
                                  after:content-['✓'] after:text-white after:text-xl
                                  after:absolute after:top-1/2 after:left-1/2
@@ -313,8 +313,8 @@ export default function QuestiontypePage() {
                             e.stopPropagation();
                             handleCheckboxChange(type);
                           }}
-                          className="appearance-none rounded-full border border-blue-600
-                                     checked:bg-blue-600 checked:border-blue-600
+                          className="appearance-none rounded-full border border-primary
+                                     checked:bg-primary checked:border-primary
                                      relative cursor-pointer
                                      after:content-['✓'] after:text-white after:text-xl
                                      after:absolute after:top-1/2 after:left-1/2
@@ -338,7 +338,7 @@ export default function QuestiontypePage() {
               </div>
 
               <button
-                className="mx-auto mt-14 btn bg-green-500 text-white px-4 py-2 rounded"
+                className="mx-auto mt-14 btn text-white px-4 py-2 rounded"
                 onClick={startTest}
               >
                 Lets Practice

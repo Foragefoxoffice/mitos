@@ -1,14 +1,11 @@
 import { Outlet, useLocation } from "react-router-dom";
 import Menu from "@/components/user/menu";
 import UserComponent from "@/components/user/navbar";
-import BannerComponent from "@/components/user/BannerComponent";
-import useAuth from "@/contexts/useAuth";
 
 export default function Layout() {
   const location = useLocation();
   const pathname = location.pathname;
 
-  useAuth();
 
   // Remove layout for some pages
   if (
@@ -21,15 +18,15 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex h-screen overflow-y-hidden relative bg-[#F0F8FF]">
+    <div className="flex h-screen overflow-y-hidden relative bg-page">
       {/* Left Side */}
-      <div className="w-[14%] md:w-[10%] lg:w-[16%] xl:w-[16%] md:p-6 p-2 pt-10 sidebar hidden md:block">
-        <div className="bg-white rounded-md hidden md:flex md:p-5">
+      <div className="w-[14%] md:w-[10%] lg:w-[16%] xl:w-[16%] md:p-6 p-2 pt-10 sidebar hidden md:block h-screen overflow-y-auto">
+        <div className="bg-white rounded-xl hidden md:flex md:p-5">
           <a href="/user/dashboard">
             <img src="/images/logo/logo.png"   referrerPolicy="no-referrer" alt="Logo" width={150} height={80} />
           </a>
         </div>
-        <div className="bg-white rounded-md md:hidden">
+        <div className="bg-white rounded-xl md:hidden">
           <a href="/user/dashboard">
             <img src="/images/logo/logo1.png"   referrerPolicy="no-referrer" alt="Logo" width={150} height={80} />
           </a>
@@ -56,14 +53,13 @@ export default function Layout() {
 
             <UserComponent />
           </div>
-          <BannerComponent />
           <Outlet />
         </div>
 
         <footer className="w-full bg-white p-4 pt-5 text-center text-gray-600">
           <p className="text-sm">
             &copy; {new Date().getFullYear()}{" "}
-            <span className="text-[#017bcd]">
+            <span className="text-accent">
               Mitos Learning (OPC) Private Limited.
             </span>{" "}
             All rights reserved.

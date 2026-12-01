@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { validateSubscription, startFreeTrial as startTrialAPI, verifyRazorpayPayment as verifyRazorpayPaymentAPI, getMe, fetchSubscriptionPlans } from '../utils/api';
 import { useNavigate } from "react-router-dom";
+import { computeAccess } from '../utils/subscriptionStatus';
 
 const SubscriptionContext = createContext();
 
@@ -202,6 +203,21 @@ export const SubscriptionProvider = ({ children }) => {
         checkStatus();
     }, []);
 
+    // Re-check when the student comes back to the tab (paid in another tab,
+    // trial expired overnight…). At most once a minute, only when logged in.
+    useEffect(() => {
+        let last = Date.now();
+        const onVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (!localStorage.getItem('token')) return;
+            if (Date.now() - last < 60_000) return;
+            last = Date.now();
+            checkStatus();
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, []);
+
     const activateTrial = async () => {
         try {
             setIsLoading(true);
@@ -249,10 +265,8 @@ export const SubscriptionProvider = ({ children }) => {
         return 0;
     };
 
-    const isPremium = subscriptionStatus === 'PREMIUM' || subscriptionStatus === 'TRIALED';
-
-    const isTrialActive = subscriptionStatus === 'TRIALED' && trialEndsAt && trialEndsAt > new Date();
-    const isTrialExpired = subscriptionStatus === 'TRIALED' && trialEndsAt && trialEndsAt < new Date();
+    // Expired trials are NOT premium (utils/subscriptionStatus.js).
+    const { isPremium, isTrialActive, isTrialExpired } = computeAccess(subscriptionStatus, trialEndsAt);
 
     return (
         <SubscriptionContext.Provider

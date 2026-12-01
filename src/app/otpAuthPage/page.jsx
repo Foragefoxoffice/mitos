@@ -7,8 +7,16 @@ import {
   sendEmailOtp,
   verifyWhatsappOtp,
   verifyEmailOtp,
+  updateMyProfile,
 } from "../../utils/api";
-import useAuth from "../../contexts/useAuth"; // keep this if you already auto-refresh tokens
+import { takeLogoutReason } from "../../utils/session";
+import { Select } from "../../components/ui";
+import { useSubscription } from "../../contexts/SubscriptionContext";
+import AlreadyLoggedInModal from "../../components/AlreadyLoggedInModal";
+
+// 409 from OTP verify: this account is logged in on another device.
+const isSessionConflict = (err) =>
+  err?.response?.status === 409 && err?.response?.data?.code === "ALREADY_LOGGED_IN";
 
 const features = [
   {
@@ -71,7 +79,6 @@ const features = [
 
 export default function OtpAuthPage({ mode = "login" }) {
   const navigate = useNavigate();
-  useAuth(); // still lets your app auto-refresh if already logged in
 
   // "whatsapp" | "email"
   const [loginMethod, setLoginMethod] = useState("whatsapp");
@@ -87,9 +94,31 @@ export default function OtpAuthPage({ mode = "login" }) {
 
   // Registration fields (only when backend says requiresRegistration)
   const [regName, setRegName] = useState("");
+  // Optional profile photo at sign-up (app parity) — uploaded right after the account is created.
+  const [regPhoto, setRegPhoto] = useState(null);
+  const [regPhotoPreview, setRegPhotoPreview] = useState("");
+  const [regPhotoError, setRegPhotoError] = useState("");
+  const pickRegPhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setRegPhotoError("Please choose an image file."); return; }
+    if (file.size > 5 * 1024 * 1024) { setRegPhotoError("Image must be under 5 MB."); return; }
+    setRegPhotoError("");
+    setRegPhoto(file);
+    setRegPhotoPreview(URL.createObjectURL(file));
+  };
   const [regEmail, setRegEmail] = useState("");
   const [regPhone, setRegPhone] = useState("");
   const [regClassName, setRegClassName] = useState("");
+
+  // Single-device login: { since, retry } while the "Already Logged In"
+  // modal is open; retry re-sends the SAME verify call with force:true.
+  const [sessionConflict, setSessionConflict] = useState(null);
+  const [conflictBusy, setConflictBusy] = useState(false);
+  // Why the user was sent here (e.g. "used on another device"), shown once.
+  const [logoutNotice] = useState(() => takeLogoutReason());
+  const { checkStatus } = useSubscription() || {};
 
   // Small animation for left-side features
   const [activeFeature, setActiveFeature] = useState(0);
@@ -111,10 +140,29 @@ export default function OtpAuthPage({ mode = "login" }) {
     setRegEmail("");
     setRegPhone("");
     setRegClassName("");
+    setResendIn(0);
+  };
+
+  // Resend cooldown (30s, like the app): countdown after every successful send.
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  // Backend "email/phone taken" messages → clear next step for the student.
+  const friendlyRegisterError = (msg = "") => {
+    const m = String(msg).toLowerCase();
+    const taken = m.includes("taken") || m.includes("exist") || m.includes("in use") || m.includes("already");
+    if (taken && m.includes("email")) return "This email is already registered with another account. Log in with that email, or use a different one.";
+    if (taken && m.includes("phone")) return "This phone number is already registered with another account. Log in with that number, or use a different one.";
+    return msg;
   };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
+    if (resendIn > 0) return;
     setError("");
     setInfo("");
 
@@ -144,6 +192,8 @@ export default function OtpAuthPage({ mode = "login" }) {
         await sendEmailOtp(contactValue);
       }
       setStep("ENTER_OTP");
+      setOtp("");
+      setResendIn(30);
       setInfo(
         `We’ve sent a verification code to your ${loginMethod === "whatsapp" ? "WhatsApp number" : "email address"
         }.`
@@ -166,15 +216,38 @@ export default function OtpAuthPage({ mode = "login" }) {
       return;
     }
 
+    const verify = (opts) =>
+      loginMethod === "whatsapp"
+        ? verifyWhatsappOtp(contactValue, otp, null, opts)
+        : verifyEmailOtp(contactValue, otp, null, opts);
+
     try {
       setIsVerifying(true);
-      let res;
-      if (loginMethod === "whatsapp") {
-        res = await verifyWhatsappOtp(contactValue, otp);
-      } else {
-        res = await verifyEmailOtp(contactValue, otp);
+      const res = await verify();
+      handleVerifyResult(res);
+    } catch (err) {
+      if (isSessionConflict(err)) {
+        setSessionConflict({ since: err.response.data.since, retry: () => verify({ force: true }) });
+        return;
       }
+      console.error("Verify OTP error:", err);
+      setError(
+        err?.response?.data?.message ||
+        "Invalid OTP. Please check the code and try again."
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
+  // Logged in: refresh premium/trial status (the provider only checks on
+  // mount), then go to the dashboard. Status refresh never blocks login.
+  const finishLogin = async () => {
+    try { await checkStatus?.(); } catch { /* ignore */ }
+    navigate("/user/dashboard");
+  };
+
+  const handleVerifyResult = (res) => {
       // If backend says they must register
       if (res?.requiresRegistration) {
         setStep("REGISTER");
@@ -189,16 +262,28 @@ export default function OtpAuthPage({ mode = "login" }) {
       }
 
       // Already logged in (tokens set in verify*), go to dashboard
-      navigate("/user/dashboard");
+      finishLogin();
+  };
+
+  const confirmLogoutOtherDevice = async () => {
+    if (!sessionConflict) return;
+    setConflictBusy(true);
+    setError("");
+    try {
+      const res = await sessionConflict.retry();
+      setSessionConflict(null);
+      handleVerifyResult(res);
     } catch (err) {
-      console.error("Verify OTP error:", err);
-      setError(
-        err?.response?.data?.message ||
-        "Invalid OTP. Please check the code and try again."
-      );
+      setSessionConflict(null);
+      setError(err?.response?.data?.message || "Could not log in. Please try again.");
     } finally {
-      setIsVerifying(false);
+      setConflictBusy(false);
     }
+  };
+
+  const cancelLogoutOtherDevice = () => {
+    setSessionConflict(null);
+    setInfo("Login cancelled. You're still logged in on your other device.");
   };
 
   const handleCompleteRegistration = async (e) => {
@@ -228,21 +313,34 @@ export default function OtpAuthPage({ mode = "login" }) {
           className: regClassName,
         };
 
+    const register = async (opts) => {
+      const res = loginMethod === "whatsapp"
+        ? await verifyWhatsappOtp(contactValue, otp, registrationFields, opts)
+        : await verifyEmailOtp(contactValue, otp, registrationFields, opts);
+      // Photo upload never blocks sign-up (same as the app).
+      if (regPhoto && res?.user?.id) {
+        const fd = new FormData();
+        fd.append("name", regName.trim());
+        fd.append("profile", regPhoto);
+        await updateMyProfile(res.user.id, fd).catch(() => {});
+      }
+      return res;
+    };
+
     try {
       setIsRegistering(true);
-      let res;
-      if (loginMethod === "whatsapp") {
-        res = await verifyWhatsappOtp(contactValue, otp, registrationFields);
-      } else {
-        res = await verifyEmailOtp(contactValue, otp, registrationFields);
-      }
+      await register();
 
       // verify* will set tokens when registrationFields are sent
-      navigate("/user/dashboard");
+      finishLogin();
     } catch (err) {
+      if (isSessionConflict(err)) {
+        setSessionConflict({ since: err.response.data.since, retry: () => register({ force: true }) });
+        return;
+      }
       console.error("Complete registration error:", err);
       setError(
-        err?.response?.data?.message ||
+        friendlyRegisterError(err?.response?.data?.message) ||
         "Could not complete registration. Please try again."
       );
     } finally {
@@ -277,11 +375,18 @@ export default function OtpAuthPage({ mode = "login" }) {
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
+      <AlreadyLoggedInModal
+        open={!!sessionConflict}
+        since={sessionConflict?.since}
+        busy={conflictBusy}
+        onConfirm={confirmLogoutOtherDevice}
+        onCancel={cancelLogoutOtherDevice}
+      />
       {/* Soft gradient background */}
       <div className="absolute inset-0">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-600 rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-cyan-500 rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse animation-delay-2000" />
-        <div className="absolute top-1/2 left-1/4 w-72 h-72 bg-blue-600 rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse animation-delay-4000" />
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse" />
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-accent rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse animation-delay-2000" />
+        <div className="absolute top-1/2 left-1/4 w-72 h-72 bg-primary-muted rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-pulse animation-delay-4000" />
       </div>
 
       {/* Floating particles */}
@@ -306,7 +411,7 @@ export default function OtpAuthPage({ mode = "login" }) {
         <div className="bg-white/10 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_40px_100px_rgba(0,0,0,0.6)] overflow-hidden">
           <div className="flex flex-col lg:flex-row">
             {/* LEFT: Marketing / Option A hero */}
-            <div className="lg:w-[46%] bg-gradient-to-br from-[#1B0533] via-[#35095E] to-[#007ACC] text-white p-6 md:p-10 relative overflow-hidden">
+            <div className="lg:w-[46%] bg-gradient-to-br from-primary-hover via-primary to-accent text-white p-6 md:p-10 relative overflow-hidden">
               {/* subtle pattern */}
               <div className="absolute inset-0 opacity-15">
                 <div
@@ -324,15 +429,15 @@ export default function OtpAuthPage({ mode = "login" }) {
                 {/* Badge & heading */}
                 <div className="mb-6">
                   <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-medium mb-4 gap-2">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400/90 text-white text-[10px] font-bold">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white text-[10px] font-bold">
                       NEET
                     </span>
                     <span>AI-Powered Practice & Analysis</span>
                   </div>
-                  <h2 className="text-3xl md:text-4xl font-extrabold mb-3 leading-tight bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
+                  <h2 className="text-3xl md:text-4xl font-extrabold mb-3 leading-tight text-white">
                     Welcome to Mitos Learning
                   </h2>
-                  <p className="text-sm md:text-base text-cyan-100/90 leading-relaxed max-w-md" style={{ color: "#cefafe" }}>
+                  <p className="text-sm md:text-base text-white/85 leading-relaxed max-w-md">
                     Unlock personalised question sets, deep error analysis and
                     exam-level mock tests crafted to push you above{" "}
                     <span className="font-semibold">650+ in NEET.</span>
@@ -361,7 +466,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                         <h3 className="font-semibold text-base md:text-lg mb-1">
                           {feature.title}
                         </h3>
-                        <p className="text-xs md:text-[13px] text-cyan-100/90 leading-relaxed" style={{ color: "#cefafe" }}>
+                        <p className="text-xs md:text-[13px] text-white/85 leading-relaxed">
                           {feature.description}
                         </p>
                       </div>
@@ -372,26 +477,26 @@ export default function OtpAuthPage({ mode = "login" }) {
                 {/* Bottom stats / testimonial */}
                 <div className="mt-auto grid grid-cols-2 gap-3 text-xs md:text-sm">
                   <div className="rounded-2xl bg-black/20 border border-white/15 p-3 flex flex-col justify-between">
-                    <div className="text-[11px] uppercase tracking-wide text-cyan-100/70 mb-1">
+                    <div className="text-[11px] uppercase tracking-wide text-white/70 mb-1">
                       Students trained
                     </div>
                     <div className="text-xl md:text-2xl font-bold">10,000+</div>
-                    <div className="text-[11px] text-cyan-100/70 mt-1">
+                    <div className="text-[11px] text-white/70 mt-1">
                       Real exam style practice & analysis.
                     </div>
                   </div>
                   <div className="rounded-2xl bg-black/15 border border-white/15 p-3 flex flex-col justify-between">
                     <div className="flex items-center gap-1 mb-1">
-                      <span className="text-yellow-300 text-sm">★</span>
-                      <span className="text-[11px] uppercase tracking-wide text-cyan-100/70">
+                      <span className="text-amber-300 text-sm">★</span>
+                      <span className="text-[11px] uppercase tracking-wide text-white/70">
                         Trusted by toppers
                       </span>
                     </div>
-                    <div className="text-[11px] text-cyan-100/85 leading-snug">
+                    <div className="text-[11px] text-white/85 leading-snug">
                       &quot;The chapter-wise tests and error analysis made my
                       revision 10x sharper.&quot;
                     </div>
-                    <div className="text-[11px] text-cyan-100/70 mt-1">
+                    <div className="text-[11px] text-white/70 mt-1">
                       – NEET Aspirant, 2025 Batch
                     </div>
                   </div>
@@ -432,9 +537,9 @@ export default function OtpAuthPage({ mode = "login" }) {
                               <div
                                 className={`h-6 w-6 rounded-full text-[11px] flex items-center justify-center font-semibold border ${
                                   active
-                                    ? "bg-[#35095E] text-white border-[#35095E]"
+                                    ? "bg-primary text-white border-primary"
                                     : completed
-                                    ? "bg-emerald-500 text-white border-emerald-500"
+                                    ? "bg-green-600 text-white border-green-600"
                                     : "bg-white text-slate-400 border-slate-200"
                                 }`}
                               >
@@ -446,9 +551,9 @@ export default function OtpAuthPage({ mode = "login" }) {
                                 <div
                                   className={`h-full transition-all duration-500 ${
                                     completed
-                                      ? "w-full bg-emerald-500"
+                                      ? "w-full bg-green-600"
                                       : active
-                                      ? "w-1/2 bg-[#35095E]"
+                                      ? "w-1/2 bg-primary"
                                       : "w-0 bg-transparent"
                                   }`}
                                 />
@@ -459,9 +564,9 @@ export default function OtpAuthPage({ mode = "login" }) {
                             <div
                               className={`text-[11px] font-semibold uppercase tracking-wide ${
                                 active
-                                  ? "text-[#35095E]"
+                                  ? "text-primary"
                                   : completed
-                                  ? "text-emerald-600"
+                                  ? "text-green-600"
                                   : "text-slate-400"
                               }`}
                             >
@@ -502,8 +607,8 @@ export default function OtpAuthPage({ mode = "login" }) {
                           setInfo("");
                         }}
                         className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-full text-xs md:text-sm font-semibold transition-all ${loginMethod === "whatsapp"
-                            ? "bg-[#35095E] text-white shadow-sm shadow-[#35095E]/40"
-                            : "text-[#35095E] hover:bg-slate-50"
+                            ? "bg-primary text-white shadow-sm shadow-primary/40"
+                            : "text-primary hover:bg-slate-50"
                           }`}
                       >
                         <FaWhatsapp className="text-lg" />
@@ -518,8 +623,8 @@ export default function OtpAuthPage({ mode = "login" }) {
                           setInfo("");
                         }}
                         className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-full text-xs md:text-sm font-semibold transition-all ${loginMethod === "email"
-                            ? "bg-[#35095E] text-white shadow-sm shadow-[#35095E]/40"
-                            : "text-[#35095E] hover:bg-slate-50"
+                            ? "bg-primary text-white shadow-sm shadow-primary/40"
+                            : "text-primary hover:bg-slate-50"
                           }`}
                       >
                         <MdEmail className="text-lg" />
@@ -535,7 +640,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                           : "Email Address"}{" "}
                         <span className="text-red-500">*</span>
                       </label>
-                      <div className="flex items-center border border-slate-200 rounded-xl px-3 md:px-4 bg-white focus-within:border-[#35095E] focus-within:ring-2 focus-within:ring-[#35095E]/15 transition-all">
+                      <div className="flex items-center border border-slate-200 rounded-xl px-3 md:px-4 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all">
                         {loginMethod === "whatsapp" ? (
                           <FaWhatsapp className="text-green-500 mr-2 text-lg flex-shrink-0" />
                         ) : (
@@ -558,6 +663,12 @@ export default function OtpAuthPage({ mode = "login" }) {
                       </p>
                     </div>
 
+                    {logoutNotice && (
+                      <div className="bg-amber-50 border-l-4 border-amber-500 text-amber-800 px-3 py-2.5 rounded-xl text-xs md:text-sm">
+                        {logoutNotice}
+                      </div>
+                    )}
+
                     {error && (
                       <div className="bg-red-50 border-l-4 border-red-500 text-red-700 px-3 py-2.5 rounded-xl text-xs md:text-sm">
                         {error}
@@ -565,7 +676,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     )}
 
                     {info && (
-                      <div className="bg-blue-50 border-l-4 border-blue-500 text-blue-700 px-3 py-2.5 rounded-xl text-xs md:text-sm">
+                      <div className="bg-accent/10 border-l-4 border-accent text-accent px-3 py-2.5 rounded-xl text-xs md:text-sm">
                         {info}
                       </div>
                     )}
@@ -573,7 +684,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     <button
                       type="submit"
                       disabled={isSendingOtp}
-                      className="w-full cursor-pointer bg-[#35095E] text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-[#2a0649] focus:ring-4 focus:ring-purple-200/70 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                      className="w-full cursor-pointer bg-primary text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-primary-hover focus:ring-4 focus:ring-primary/30 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       {isSendingOtp ? (
                         <>
@@ -641,7 +752,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                           onChange={(e) =>
                             setOtp(e.target.value.replace(/\D/g, ""))
                           }
-                          className="w-full border border-slate-200 rounded-xl px-4 py-3 text-center tracking-[0.4em] text-2xl font-bold text-[#35095E] bg-white focus:outline-none focus:border-[#35095E] focus:ring-2 focus:ring-[#35095E]/20"
+                          className="w-full border border-slate-200 rounded-xl px-4 py-3 text-center tracking-[0.4em] text-2xl font-bold text-primary bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         />
                       </div>
                       <p className="mt-1 text-[11px] text-slate-400 text-center">
@@ -657,7 +768,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     )}
 
                     {info && (
-                      <div className="bg-blue-50 border-l-4 border-blue-500 text-blue-700 px-3 py-2.5 rounded-xl text-xs md:text-sm">
+                      <div className="bg-accent/10 border-l-4 border-accent text-accent px-3 py-2.5 rounded-xl text-xs md:text-sm">
                         {info}
                       </div>
                     )}
@@ -665,7 +776,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     <button
                       type="submit"
                       disabled={isVerifying}
-                      className="w-full cursor-pointer bg-[#35095E] text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-[#2a0649] focus:ring-4 focus:ring-purple-200/70 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                      className="w-full cursor-pointer bg-primary text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-primary-hover focus:ring-4 focus:ring-primary/30 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       {isVerifying ? (
                         <>
@@ -710,10 +821,11 @@ export default function OtpAuthPage({ mode = "login" }) {
                       </button>
                       <button
                         type="button"
-                        className="underline underline-offset-2 hover:text-slate-700"
+                        className="underline underline-offset-2 hover:text-slate-700 disabled:no-underline disabled:cursor-not-allowed disabled:text-slate-400"
                         onClick={handleSendOtp}
+                        disabled={resendIn > 0 || isSendingOtp}
                       >
-                        Resend OTP
+                        {resendIn > 0 ? `Resend OTP in 0:${String(resendIn).padStart(2, "0")}` : "Resend OTP"}
                       </button>
                     </div>
                   </form>
@@ -735,6 +847,17 @@ export default function OtpAuthPage({ mode = "login" }) {
                       . Please complete your profile.
                     </div>
 
+                    <div className="flex flex-col items-center gap-1">
+                      <label className="cursor-pointer">
+                        <input type="file" accept="image/*" className="hidden" onChange={pickRegPhoto} />
+                        <span className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden text-xs text-slate-500 hover:border-primary">
+                          {regPhotoPreview ? <img src={regPhotoPreview} alt="" className="w-full h-full object-cover" /> : "Add photo"}
+                        </span>
+                      </label>
+                      <span className="text-[11px] text-slate-500">Profile picture (optional)</span>
+                      {regPhotoError && <span className="text-[11px] text-red-600">{regPhotoError}</span>}
+                    </div>
+
                     <div>
                       <label className="block text-xs md:text-sm font-semibold text-slate-700 mb-1">
                         Full Name <span className="text-red-500">*</span>
@@ -743,7 +866,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                         type="text"
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
-                        className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-[#35095E] focus:ring-2 focus:ring-[#35095E]/20 text-sm md:text-base"
+                        className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm md:text-base"
                         placeholder="Enter your full name"
                       />
                     </div>
@@ -757,7 +880,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                           type="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
-                          className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-[#35095E] focus:ring-2 focus:ring-[#35095E]/20 text-sm md:text-base"
+                          className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm md:text-base"
                           placeholder="Enter your email"
                         />
                       </div>
@@ -770,7 +893,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                           type="tel"
                           value={regPhone}
                           onChange={(e) => setRegPhone(e.target.value)}
-                          className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-[#35095E] focus:ring-2 focus:ring-[#35095E]/20 text-sm md:text-base"
+                          className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm md:text-base"
                           placeholder="Enter your phone number"
                         />
                       </div>
@@ -780,16 +903,17 @@ export default function OtpAuthPage({ mode = "login" }) {
                       <label className="block text-xs md:text-sm font-semibold text-slate-700 mb-1">
                         Class / Grade <span className="text-red-500">*</span>
                       </label>
-                      <select
+                      <Select
+                        aria-label="Class"
                         value={regClassName}
-                        onChange={(e) => setRegClassName(e.target.value)}
-                        className="w-full border border-slate-200 rounded-xl px-4 py-2.5 md:py-3 bg-white focus:outline-none focus:border-[#35095E] focus:ring-2 focus:ring-[#35095E]/20 text-sm md:text-base"
-                      >
-                        <option value="">Select your class/grade</option>
-                        <option value="CLASS_11">Class 11</option>
-                        <option value="CLASS_12">Class 12</option>
-                        <option value="REPEATER">Repeater</option>
-                      </select>
+                        onChange={setRegClassName}
+                        placeholder="Select your class/grade"
+                        options={[
+                          { value: "CLASS_11", label: "Class 11" },
+                          { value: "CLASS_12", label: "Class 12" },
+                          { value: "REPEATER", label: "Repeater" },
+                        ]}
+                      />
                     </div>
 
                     {error && (
@@ -799,7 +923,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     )}
 
                     {info && (
-                      <div className="bg-blue-50 border-l-4 border-blue-500 text-blue-700 px-3 py-2.5 rounded-xl text-xs md:text-sm">
+                      <div className="bg-accent/10 border-l-4 border-accent text-accent px-3 py-2.5 rounded-xl text-xs md:text-sm">
                         {info}
                       </div>
                     )}
@@ -807,7 +931,7 @@ export default function OtpAuthPage({ mode = "login" }) {
                     <button
                       type="submit"
                       disabled={isRegistering}
-                      className="w-full cursor-pointer bg-[#35095E] text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-[#2a0649] focus:ring-4 focus:ring-purple-200/70 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                      className="w-full cursor-pointer bg-primary text-white py-2.5 md:py-3 px-6 rounded-xl text-sm md:text-base font-bold hover:bg-primary-hover focus:ring-4 focus:ring-primary/30 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       {isRegistering ? (
                         <>

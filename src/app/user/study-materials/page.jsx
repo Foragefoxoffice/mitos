@@ -146,7 +146,7 @@ const PdfViewerComponent = () => {
     // Premium/Trial users can practice
     if (topicId) {
       setSelectedTopics([topicId]);
-      navigate("/user/practice");
+      navigate("/user/practice", { state: { source: "topics" } });
     }
   };
 
@@ -491,7 +491,7 @@ const PdfViewerComponent = () => {
               <ChevronLeft className="w-5 h-5 text-gray-700" />
             </button>
 
-            <h1 className="text-lg text-[#007acc] font-semibold truncate max-w-xs md:max-w-md">
+            <h1 className="text-lg text-accent font-semibold truncate max-w-xs md:max-w-md">
               {pdfTitle}
             </h1>
             <span className="text-sm text-gray-500">
@@ -505,7 +505,7 @@ const PdfViewerComponent = () => {
             {questionCount > 1 && (
               <button
                 onClick={handlePracticeNavigation}
-                className="bg-[#35095e] text-white py-2 px-4 md:px-6 rounded-full shadow-lg w-full md:w-auto"
+                className="bg-primary text-white py-2 px-4 md:px-6 rounded-full shadow-lg w-full md:w-auto"
               >
                 Practice This Topic
               </button>
@@ -515,28 +515,28 @@ const PdfViewerComponent = () => {
               <button
                 onClick={() => goToPage(1)}
                 disabled={currentPage === 1}
-                className="px-2 py-1 text-sm rounded bg-[#007acc] text-white disabled:opacity-50"
+                className="h-8 px-3 text-sm font-semibold rounded-full border border-line bg-surface text-primary hover:bg-primary-soft disabled:opacity-40 disabled:hover:bg-surface"
               >
                 First
               </button>
               <button
                 onClick={goToPrevPage}
                 disabled={currentPage === 1}
-                className="p-1 rounded-full bg-[#007acc] text-white disabled:opacity-50"
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <button
                 onClick={goToNextPage}
                 disabled={currentPage >= numPages}
-                className="p-1 rounded-full bg-[#007acc] text-white disabled:opacity-50"
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
               <button
                 onClick={() => goToPage(numPages)}
                 disabled={currentPage === numPages}
-                className="px-2 py-1 bg-[#007acc] text-white text-sm rounded disabled:opacity-50"
+                className="h-8 px-3 text-sm font-semibold rounded-full border border-line bg-surface text-primary hover:bg-primary-soft disabled:opacity-40 disabled:hover:bg-surface"
               >
                 Last
               </button>
@@ -545,7 +545,7 @@ const PdfViewerComponent = () => {
             {!isMobile && (
               <div
                 onClick={togglePagesPerView}
-                className="relative inline-flex items-center cursor-pointer bg-[#35095e] p-1 rounded-full w-32 shadow-md"
+                className="relative inline-flex items-center cursor-pointer bg-primary p-1 rounded-full w-32 shadow-md"
               >
                 <span
                   className={`absolute top-1 left-1 h-5 w-14 rounded-full bg-white shadow transform transition-transform ${pagesPerView === 2 ? "translate-x-16" : ""
@@ -553,11 +553,11 @@ const PdfViewerComponent = () => {
                 ></span>
                 <div className="z-10 w-1/2 flex items-center justify-center">
                   <HiViewList
-                    className={`${pagesPerView === 1 ? "text-[#35095e]" : "text-white"
+                    className={`${pagesPerView === 1 ? "text-primary" : "text-white"
                       }`}
                   />
                   <span
-                    className={`text-sm font-medium ${pagesPerView === 1 ? "text-[#35095e]" : "text-white"
+                    className={`text-sm font-medium ${pagesPerView === 1 ? "text-primary" : "text-white"
                       }`}
                   >
                     1
@@ -565,11 +565,11 @@ const PdfViewerComponent = () => {
                 </div>
                 <div className="z-10 w-1/2 flex items-center justify-center">
                   <HiViewBoards
-                    className={`${pagesPerView === 2 ? "text-[#35095e]" : "text-white"
+                    className={`${pagesPerView === 2 ? "text-primary" : "text-white"
                       }`}
                   />
                   <span
-                    className={`text-sm font-medium ${pagesPerView === 2 ? "text-[#35095e]" : "text-white"
+                    className={`text-sm font-medium ${pagesPerView === 2 ? "text-primary" : "text-white"
                       }`}
                   >
                     2
@@ -645,7 +645,7 @@ export default function StudyMaterialsPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center h-screen">
-          <RotateCw className="w-12 h-12 text-blue-500 animate-spin" />
+          <RotateCw className="w-12 h-12 text-primary animate-spin" />
           <p className="mt-4 text-lg">Loading document...</p>
         </div>
       }

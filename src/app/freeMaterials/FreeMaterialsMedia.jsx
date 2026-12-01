@@ -58,7 +58,7 @@ const FreeMaterialsMedia = () => {
 
     const getIcon = (item) => {
         if (item.type === "PDF" || item.fileUrl?.endsWith(".pdf"))
-            return <IoDocumentTextOutline size={26} className="text-blue-600" />;
+            return <IoDocumentTextOutline size={26} className="text-primary" />;
 
         if (item.type === "VIDEO" || item.videoUrl)
             return <IoPlayCircleOutline size={28} className="text-red-500" />;
@@ -67,7 +67,7 @@ const FreeMaterialsMedia = () => {
     };
 
     return (
-        <div className="min-h-screen bg-blue-50">
+        <div className="min-h-screen bg-primary-soft">
             {/* HEADER */}
             <div className="flex items-center px-4 py-3 bg-white border-b border-gray-200">
                 <button
@@ -87,7 +87,7 @@ const FreeMaterialsMedia = () => {
             <div className="p-5 max-w-3xl mx-auto">
                 {loading ? (
                     <div className="flex justify-center items-center mt-10">
-                        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
                     </div>
                 ) : materials.length === 0 ? (
                     <div className="flex flex-col justify-center items-center mt-20">
@@ -110,7 +110,7 @@ const FreeMaterialsMedia = () => {
                                         className={`w-14 h-14 rounded-full flex items-center justify-center ${
                                             item.type === "VIDEO"
                                                 ? "bg-red-100"
-                                                : "bg-blue-100"
+                                                : "bg-primary-soft"
                                         }`}
                                     >
                                         {getIcon(item)}

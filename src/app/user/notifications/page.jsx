@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { deepLinkPath } from "../../../utils/deepLinks";
 import { motion, AnimatePresence } from "framer-motion";
-import { FiBell, FiCheck, FiCheckCircle, FiClock, FiTrash2 } from "react-icons/fi";
+import { FiBell, FiCheck, FiCheckCircle, FiClock, FiTrash2, FiChevronRight } from "react-icons/fi";
 import CommonLoader from "../../../components/commonLoader";
 import {
     fetchMyNotifications,
@@ -36,6 +38,7 @@ export default function NotificationsPage() {
     const loadNotifications = async () => {
         try {
             setLoading(true);
+            setError(null);
             const data = await fetchMyNotifications();
             console.log("DEBUG: Fetched Notifications:", data); // ✅ Check structure
             // Ensure we have an array
@@ -81,6 +84,18 @@ export default function NotificationsPage() {
         }
     };
 
+    // Tap a card (app parity): mark read, then open its deep link — or
+    // expand/collapse the message when it has none.
+    const [expanded, setExpanded] = useState({});
+    const navigate = useNavigate();
+    const handleOpen = (n) => {
+        const id = n.id || n._id;
+        if (!n.read) handleMarkAsRead(id, { stopPropagation: () => {} });
+        const path = deepLinkPath(n.deepLinkScreen);
+        if (path) navigate(path);
+        else setExpanded((m) => ({ ...m, [id]: !m[id] }));
+    };
+
     const handleMarkAllRead = async () => {
         try {
             // Optimistic update
@@ -110,10 +125,10 @@ export default function NotificationsPage() {
     return (
         <div className="max-w-4xl mx-auto p-4 md:p-8">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-gray-800 flex items-center gap-3">
-                        <FiBell className="text-[#35095E]" />
+                    <h1 className="text-xl md:text-2xl font-bold text-ink flex items-center gap-2">
+                        <FiBell className="text-primary" />
                         Notifications
                         {unreadCount > 0 && (
                             <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
@@ -121,7 +136,7 @@ export default function NotificationsPage() {
                             </span>
                         )}
                     </h1>
-                    <p className="text-gray-500 mt-1">Stay updated with your latest alerts and announcements</p>
+                    <p className="text-sm text-ink-muted mt-0.5">Stay updated with your latest alerts and announcements</p>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -134,7 +149,7 @@ export default function NotificationsPage() {
                         </button>
                         <button
                             onClick={() => setFilter("unread")}
-                            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${filter === "unread" ? "bg-indigo-50 text-indigo-700" : "text-gray-500 hover:text-gray-700"}`}
+                            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${filter === "unread" ? "bg-primary-soft text-primary" : "text-gray-500 hover:text-gray-700"}`}
                         >
                             Unread
                         </button>
@@ -143,7 +158,7 @@ export default function NotificationsPage() {
                     {unreadCount > 0 && (
                         <button
                             onClick={handleMarkAllRead}
-                            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-sm text-sm"
+                            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-hover transition shadow-sm text-sm"
                         >
                             <FiCheckCircle /> Mark all read
                         </button>
@@ -153,7 +168,17 @@ export default function NotificationsPage() {
 
             {/* List */}
             <div className="space-y-4">
-                {filteredNotifications.length === 0 ? (
+                {error ? (
+                    <div className="text-center py-16 bg-white rounded-2xl border border-red-200">
+                        <p className="text-red-600 font-medium">{error}</p>
+                        <button
+                            onClick={loadNotifications}
+                            className="mt-3 px-4 py-2 rounded-lg bg-primary text-white text-sm hover:bg-primary-hover"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                ) : filteredNotifications.length === 0 ? (
                     <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-gray-300">
                         <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
                             <FiBell className="text-gray-300 text-2xl" />
@@ -162,7 +187,7 @@ export default function NotificationsPage() {
                         {filter === 'unread' && notifications.length > 0 && (
                             <button
                                 onClick={() => setFilter('all')}
-                                className="mt-2 text-indigo-600 text-sm hover:underline"
+                                className="mt-2 text-primary text-sm hover:underline"
                             >
                                 View all notifications
                             </button>
@@ -177,15 +202,19 @@ export default function NotificationsPage() {
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, height: 0 }}
                                 layout
-                                className={`group relative p-5 rounded-xl border transition-all duration-200
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => handleOpen(notification)}
+                                onKeyDown={(e) => { if (e.key === "Enter") handleOpen(notification); }}
+                                className={`group relative p-5 rounded-xl border transition-all duration-200 cursor-pointer hover:border-primary/40
                   ${notification.read
                                         ? "bg-white border-gray-100"
-                                        : "bg-indigo-50/50 border-indigo-100 shadow-sm"
+                                        : "bg-primary-soft/50 border-line shadow-sm"
                                     }`}
                             >
                                 <div className="flex gap-4">
                                     <div className={`mt-1 flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center
-                     ${notification.read ? "bg-gray-100 text-gray-400" : "bg-indigo-100 text-indigo-600"}`}>
+                     ${notification.read ? "bg-gray-100 text-gray-400" : "bg-primary-soft text-primary"}`}>
                                         <FiBell size={18} />
                                     </div>
 
@@ -203,15 +232,24 @@ export default function NotificationsPage() {
                                         </div>
 
                                         {/* Prefer finalMessage if available */}
-                                        <p className={`mt-1 text-sm ${notification.read ? 'text-gray-500' : 'text-gray-700'}`}>
+                                        <p className={`mt-1 text-sm whitespace-pre-line ${notification.read ? 'text-gray-500' : 'text-gray-700'} ${expanded[notification.id || notification._id] ? "" : "line-clamp-3"}`}>
                                             {notification.finalMessage || formatMessage(notification.message)}
                                         </p>
+                                        {notification.imageUrl && (
+                                            <img src={notification.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer"
+                                                className="mt-3 w-full max-h-64 object-cover rounded-lg border border-line" />
+                                        )}
+                                        {deepLinkPath(notification.deepLinkScreen) && (
+                                            <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                                                Open <FiChevronRight size={12} />
+                                            </span>
+                                        )}
 
                                         {!notification.read && (
                                             <div className="mt-3 flex justify-end">
                                                 <button
                                                     onClick={(e) => handleMarkAsRead(notification.id || notification._id, e)}
-                                                    className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-full transition"
+                                                    className="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary bg-primary-soft hover:bg-primary-soft px-3 py-1 rounded-full transition"
                                                 >
                                                     <FiCheck /> Mark as read
                                                 </button>

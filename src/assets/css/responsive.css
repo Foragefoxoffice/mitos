@@ -90,35 +90,11 @@
     display: grid;
     place-content: center;
   }
-  .custom-chap {
-    grid-template-columns: repeat(1, 1fr);
-  }
   .test_container1 h2 {
     padding: 20px 0 10px;
   }
-  .above_score {
-    place-content: start;
-    display: flex;
-    gap: 10px;
-  }
   .nav_btns button {
     padding: 10px 15px;
-  }
-  .ascore_content {
-    width: 50%;
-    margin: 20px 0;
-  }
-  .below_scroe {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-    place-content: center;
-    margin-top: 20px;
-  }
-  .ascore_content:first-child span {
-    color: #35095e;
-    font-size: 28px;
-    font-weight: 700;
   }
 }
 

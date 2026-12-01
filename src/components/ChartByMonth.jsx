@@ -1,5 +1,6 @@
 "use client";
 import React, { useMemo, useState } from "react";
+import { CHART, STATUS_COLORS, STATUS_GRADIENTS, SERIES_PALETTE } from "../utils/chartColors";
 import {
   BarChart,
   Bar,
@@ -29,13 +30,13 @@ import { FcCalendar } from "react-icons/fc";
 const CHART_MARGIN = { top: 20, right: 30, left: 20, bottom: 60 };
 const AXIS_STYLE = {
   fontSize: 12,
-  fill: "#555",
+  fill: CHART.tick,
   fontWeight: "500",
 };
 const GRID_STYLE = {
   strokeDasharray: "3 3",
   vertical: false,
-  stroke: "#e0e0e0",
+  stroke: CHART.grid,
 };
 
 // Animation configurations
@@ -57,37 +58,9 @@ const LINE_ANIMATION = {
 };
 
 // Color mappings for consistency
-const COLOR_MAP = {
-  Correct: "#4CAF50",
-  Wrong: "#EF5350",
-  Unanswered: "#78909C",
-  "Overall Accuracy": "#FF9800",
-  Accuracy: "#4E79A7", // Base color for subject accuracies (overridden by specific colors)
-  "Total Questions": "#35095e",
-};
+const COLOR_MAP = STATUS_COLORS;
 const BAR_ORDER = ["Correct", "Wrong", "Unanswered"];
-const SUBJECT_COLORS = [
-  "#e6194B",
-  "#3cb44b",
-  "#4363d8",
-  "#f58231",
-  "#911eb4",
-  "#42d4f4",
-  "#f032e6",
-  "#bfef45",
-  "#ffd700",
-  "#000000",
-  "#a9a9a9",
-  "#800000",
-  "#469990",
-  "#000075",
-  "#9A6324",
-  "#800080",
-  "#808000",
-  "#008080",
-  "#e6beff",
-  "#ffe119",
-];
+const SUBJECT_COLORS = SERIES_PALETTE;
 
 const subjectColorMap = new Map();
 
@@ -116,9 +89,9 @@ const CustomTooltip = ({ active, payload, label }) => {
       {totalQuestions > 0 && (
         <div className="mb-3 pb-2 border-b border-gray-100">
           <div className="flex items-center">
-            <div className="w-3 h-3 rounded-full mr-2 bg-[#35095e]" />
+            <div className="w-3 h-3 rounded-full mr-2 bg-primary" />
             <span className="text-gray-600 font-medium">Total Questions:</span>
-            <span style={{ color: "#2a2a2a" }} className="ml-1 font-semibold">
+            <span style={{ color: CHART.text }} className="ml-1 font-semibold">
               {totalQuestions}
             </span>
           </div>
@@ -140,7 +113,7 @@ const CustomTooltip = ({ active, payload, label }) => {
             return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
           })
           .map((entry, index) => {
-            let color = COLOR_MAP[entry.name] || entry.color || "#888";
+            let color = COLOR_MAP[entry.name] || entry.color || CHART.fallback;
             let displayName = entry.name;
 
             if (
@@ -162,7 +135,7 @@ const CustomTooltip = ({ active, payload, label }) => {
                   {displayName}:
                 </span>
                 <span
-                  style={{ color: "#2a2a2a" }}
+                  style={{ color: CHART.text }}
                   className="ml-1 font-semibold"
                 >
                   {entry.value}
@@ -192,7 +165,7 @@ const CustomTooltip = ({ active, payload, label }) => {
                 color = getSubjectColor(subject);
                 displayName = subject;
               } else {
-                color = COLOR_MAP[entry.name] || entry.color || "#888";
+                color = COLOR_MAP[entry.name] || entry.color || CHART.fallback;
               }
 
               return (
@@ -208,7 +181,7 @@ const CustomTooltip = ({ active, payload, label }) => {
                     {displayName}:
                   </span>
                   <span
-                    style={{ color: "#2a2a2a" }}
+                    style={{ color: CHART.text }}
                     className="ml-1 font-semibold"
                   >
                     {entry.value}%
@@ -562,9 +535,9 @@ export default function ChartResultsByWeek({ results = [] }) {
           className="relative w-full max-w-xs cursor-pointer"
           onClick={() => setIsMonthDropdownOpen(!isMonthDropdownOpen)}
         >
-          <div className="flex items-center justify-between px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-[#35095e] transition-colors duration-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-primary transition-colors duration-200">
             <div className="flex items-center">
-              <FiCalendar className="text-[#35095e] mr-3 text-lg" />
+              <FiCalendar className="text-primary mr-3 text-lg" />
               <span className="text-lg font-medium text-gray-800">
                 {formattedCurrentMonth}
               </span>
@@ -583,7 +556,7 @@ export default function ChartResultsByWeek({ results = [] }) {
                   <div
                     key={month.key}
                     className={`px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors duration-150 flex justify-between items-center ${
-                      selectedMonth === month.key ? "bg-[#35095e10]" : ""
+                      selectedMonth === month.key ? "bg-primary-soft" : ""
                     }`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -595,7 +568,7 @@ export default function ChartResultsByWeek({ results = [] }) {
                       <span
                         className={`font-medium ${
                           selectedMonth === month.key
-                            ? "text-[#35095e]"
+                            ? "text-primary"
                             : "text-gray-700"
                         }`}
                       >
@@ -604,7 +577,7 @@ export default function ChartResultsByWeek({ results = [] }) {
                     </div>
 
                     <div className="flex items-center space-x-2">
-                      <span className="text-xs px-2 py-1 bg-blue-100 text-blue-800 rounded-full">
+                      <span className="text-xs px-2 py-1 bg-primary-soft text-primary rounded-full">
                         {month.testCount} test{month.testCount !== 1 ? "s" : ""}
                       </span>
                       <span
@@ -612,7 +585,7 @@ export default function ChartResultsByWeek({ results = [] }) {
                           month.accuracy >= 70
                             ? "text-green-600 bg-green-100"
                             : month.accuracy >= 50
-                            ? "text-yellow-600 bg-yellow-100"
+                            ? "text-amber-700 bg-amber-100"
                             : "text-red-600 bg-red-100"
                         }`}
                       >
@@ -698,30 +671,30 @@ export default function ChartResultsByWeek({ results = [] }) {
   const barGradients = (
     <defs>
       <linearGradient id="correctGradient" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="5%" stopColor="#4CAF50" stopOpacity={0.8} />
-        <stop offset="95%" stopColor="#2E7D32" stopOpacity={0.8} />
+        <stop offset="5%" stopColor={STATUS_GRADIENTS.correct[0]} stopOpacity={0.8} />
+        <stop offset="95%" stopColor={STATUS_GRADIENTS.correct[1]} stopOpacity={0.8} />
       </linearGradient>
       <linearGradient id="wrongGradient" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="5%" stopColor="#EF5350" stopOpacity={0.8} />
-        <stop offset="95%" stopColor="#C62828" stopOpacity={0.8} />
+        <stop offset="5%" stopColor={STATUS_GRADIENTS.wrong[0]} stopOpacity={0.8} />
+        <stop offset="95%" stopColor={STATUS_GRADIENTS.wrong[1]} stopOpacity={0.8} />
       </linearGradient>
       <linearGradient id="unansweredGradient" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="5%" stopColor="#78909C" stopOpacity={0.8} />
-        <stop offset="95%" stopColor="#455A64" stopOpacity={0.8} />
+        <stop offset="5%" stopColor={STATUS_GRADIENTS.unanswered[0]} stopOpacity={0.8} />
+        <stop offset="95%" stopColor={STATUS_GRADIENTS.unanswered[1]} stopOpacity={0.8} />
       </linearGradient>
     </defs>
   );
 
   return (
-    <div className="bg-[#F0F8FF] pt-6">
-      <div className="bg-[#007ACC] py-2 md:py-6 px-3 rounded-2xl flex items-center justify-center md:gap-7 gap-2">
+    <div className="bg-page pt-6">
+      <div className="bg-accent py-2 md:py-6 px-3 rounded-2xl flex items-center justify-center md:gap-7 gap-2">
         <img
           className="w-[10%] md:w-[auto]"
           src="/images/practice/report.png"
           alt=""
           referrerPolicy="no-referrer"
         />
-        <h2 className="text-lg md:text-3xl font-bold text-[#fff]">
+        <h2 className="text-lg md:text-3xl font-bold text-white">
           Monthly Performance Analysis
         </h2>
       </div>
@@ -729,10 +702,10 @@ export default function ChartResultsByWeek({ results = [] }) {
       <MonthSelector />
 
       <div
-        className="p-2 md:p-6 bg-[#F0F8FF] rounded-xl mb-8"
+        className="p-2 md:p-6 bg-page rounded-xl mb-8"
         aria-labelledby={`month-heading`}
       >
-        <div className="bg-white text-center p-4 rounded-xl border border-[#007ACC40] mb-6">
+        <div className="bg-white text-center p-4 rounded-xl border border-line mb-6">
           <h3
             id={`month-heading`}
             className="text-2xl flex justify-center items-center gap-3 font-semibold text-gray-800 text-center pb-2"
@@ -746,10 +719,10 @@ export default function ChartResultsByWeek({ results = [] }) {
 
         {/* Overall Performance Bar Chart */}
         <div
-          className="mb-10 p-3 bg-white border border-[#007ACC40] rounded-xl"
+          className="mb-10 p-3 bg-white border border-line rounded-xl"
           aria-label="Weekly performance chart"
         >
-          <div className="bg-[#00A86B] py-2 md:py-6 rounded-lg mb-5">
+          <div className="bg-primary py-2 md:py-6 rounded-xl mb-5">
             <h4 className="text-xl font-semibold text-white text-center">
               🏆 Weekly Performance
             </h4>
@@ -768,12 +741,12 @@ export default function ChartResultsByWeek({ results = [] }) {
                   dataKey="weekLabel"
                   tick={AXIS_STYLE}
                   tickMargin={10}
-                  axisLine={{ stroke: "#ccc" }}
+                  axisLine={{ stroke: CHART.axis }}
                 />
                 <YAxis
                   tick={AXIS_STYLE}
-                  axisLine={{ stroke: "#ccc" }}
-                  tickLine={{ stroke: "#ccc" }}
+                  axisLine={{ stroke: CHART.axis }}
+                  tickLine={{ stroke: CHART.axis }}
                 />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend content={<CustomLegend />} />
@@ -819,7 +792,7 @@ export default function ChartResultsByWeek({ results = [] }) {
         <div className="grid grid-cols-1 gap-8">
           {/* Overall Accuracy */}
           <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-            <div className="bg-[#BC41AA] py-2 md:py-6 rounded-lg mb-5">
+            <div className="bg-primary py-2 md:py-6 rounded-xl mb-5">
               {" "}
               <h4 className="text-xl font-semibold text-white text-center">
                 🎯 Weekly Accuracy Trend
@@ -837,24 +810,24 @@ export default function ChartResultsByWeek({ results = [] }) {
                   dataKey="weekLabel"
                   tick={AXIS_STYLE}
                   tickMargin={10}
-                  axisLine={{ stroke: "#ccc" }}
+                  axisLine={{ stroke: CHART.axis }}
                 />
                 <YAxis
                   domain={[0, 100]}
                   tickFormatter={(value) => `${value}%`}
                   tick={AXIS_STYLE}
-                  axisLine={{ stroke: "#ccc" }}
-                  tickLine={{ stroke: "#ccc" }}
+                  axisLine={{ stroke: CHART.axis }}
+                  tickLine={{ stroke: CHART.axis }}
                 />
                 <ReferenceLine
                   y={avgAccuracy}
-                  stroke="#FF9800"
+                  stroke={CHART.accuracy}
                   strokeDasharray="3 3"
                 >
                   <Label
                     value={`Avg: ${avgAccuracy.toFixed(1)}%`}
                     position="right"
-                    fill="#FF9800"
+                    fill={CHART.accuracy}
                     fontSize={12}
                   />
                 </ReferenceLine>
@@ -864,19 +837,19 @@ export default function ChartResultsByWeek({ results = [] }) {
                   type="monotone"
                   dataKey="accuracy"
                   name="Overall Accuracy"
-                  stroke="#FF9800"
+                  stroke={CHART.accuracy}
                   strokeWidth={3}
                   dot={{
                     r: 6,
-                    stroke: "#FF9800",
+                    stroke: CHART.accuracy,
                     strokeWidth: 2,
-                    fill: "#fff",
+                    fill: CHART.dotFill,
                   }}
                   activeDot={{
                     r: 8,
-                    stroke: "#FF9800",
+                    stroke: CHART.accuracy,
                     strokeWidth: 2,
-                    fill: "#fff",
+                    fill: CHART.dotFill,
                   }}
                   {...LINE_ANIMATION}
                 />
@@ -887,7 +860,7 @@ export default function ChartResultsByWeek({ results = [] }) {
           {/* Subject-wise Accuracy */}
           {hasSubjectData && (
             <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-              <div className="bg-[#5041BC] py-2 md:py-6 rounded-lg mb-5">
+              <div className="bg-primary py-2 md:py-6 rounded-xl mb-5">
                 <h4 className="text-xl font-semibold text-white text-center">
                   📊 Subject-wise Accuracy Comparison
                 </h4>
@@ -904,14 +877,14 @@ export default function ChartResultsByWeek({ results = [] }) {
                     dataKey="weekLabel"
                     tick={AXIS_STYLE}
                     tickMargin={10}
-                    axisLine={{ stroke: "#ccc" }}
+                    axisLine={{ stroke: CHART.axis }}
                   />
                   <YAxis
                     domain={[0, 100]}
                     tickFormatter={(value) => `${value}%`}
                     tick={AXIS_STYLE}
-                    axisLine={{ stroke: "#ccc" }}
-                    tickLine={{ stroke: "#ccc" }}
+                    axisLine={{ stroke: CHART.axis }}
+                    tickLine={{ stroke: CHART.axis }}
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Legend content={<CustomLegend />} />
@@ -929,13 +902,13 @@ export default function ChartResultsByWeek({ results = [] }) {
                           r: 4,
                           stroke: color,
                           strokeWidth: 1,
-                          fill: "#fff",
+                          fill: CHART.dotFill,
                         }}
                         activeDot={{
                           r: 6,
                           stroke: color,
                           strokeWidth: 2,
-                          fill: "#fff",
+                          fill: CHART.dotFill,
                         }}
                         {...LINE_ANIMATION}
                       />

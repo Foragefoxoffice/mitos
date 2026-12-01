@@ -4,6 +4,41 @@
 
 @import "tailwindcss";
 
+/* Design tokens — one consistent web style (docs/superpowers/specs/
+   2026-11-27-web-consistent-ui-design.md). Purple = main; accent is a lighter purple (no blue — client request 2026-12-01).
+   Use the generated classes (bg-primary, text-ink, border-line, …) instead
+   of raw hex colours; scripts/check-colors.mjs enforces it on migrated files. */
+@theme {
+  --color-primary: #35095e;
+  --color-primary-hover: #2a0649;
+  --color-primary-soft: #f1ebf8;
+  --color-primary-muted: #6d3093;
+  --color-accent: #6d3093;
+  --color-page: #f0f8ff;
+  --color-surface: #ffffff;
+  --color-line: #e3e6ec;
+  --color-ink: #282c35;
+  --color-ink-muted: #6b7280;
+
+  /* Subject colours (data, not brand) — one place for every subject card,
+     badge and spinner. "-dark" = readable text shade on white. */
+  --color-bio11: #32cd32;
+  --color-bio11-dark: #248c24;
+  --color-phy11: #b57170;
+  --color-phy11-dark: #8c5756;
+  --color-chem11: #e1ad01;
+  --color-chem11-dark: #9b8108;
+  --color-bio12: #00a86b;
+  --color-bio12-dark: #088356;
+  --color-phy12: #967969;
+  --color-phy12-dark: #7d6659;
+  --color-chem12: #cdc50a;
+  --color-chem12-dark: #999308;
+
+  /* Test palette status: "Mark for review" (kept distinct from brand purple) */
+  --color-review: #8e0068;
+}
+
 
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
@@ -33,7 +68,8 @@
 }
 
 body {
-  background: #fff;
+  background: var(--color-surface);
+  color: var(--color-ink);
   font-family: "Satoshi", sans-serif;
   overflow-x: hidden;
   overflow-y: auto !important;
@@ -43,32 +79,36 @@ body {
   -ms-user-select: none;     /* IE/Edge */
 }
 
+/* Locked sidebar items sit on the purple sidebar */
 .navbutton {
-  background: #007acc;
+  background: transparent;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-div,
-p,
-span,
-ul {
-  font-family: "Satoshi", sans-serif;
-}
-p{
-  color:#282c35;
-}
-
-input {
-  color: var(--primery);
-}
-label {
-  font-size: 16px;
-  color: var(--background);
+/* Element defaults live in the base layer so Tailwind utility classes
+   (text-red-600, text-ink, …) can override them. Unlayered, these beat every
+   utility — e.g. an error <p className="text-red-600"> rendered grey. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  div,
+  p,
+  span,
+  ul {
+    font-family: "Satoshi", sans-serif;
+  }
+  /* No p { color } here: paragraphs inherit (body is --color-ink). A fixed
+     p colour beat inherited white text on coloured tiles/cards. */
+  input {
+    color: var(--primery);
+  }
+  label {
+    font-size: 16px;
+    color: var(--background);
+  }
 }
 
 .btn {
@@ -76,16 +116,16 @@ label {
   gap: 10px;
   justify-content: center;
   align-items: center;
-  background: #31ca31;
+  background: var(--color-primary); /* was green #31ca31 — one primary action colour */
   padding: 15px 50px;
-  border-radius: 50px;
+  border-radius: 12px; /* rounded-xl, same as the shared Button */
   color: white;
   font-size: 20px;
   font-weight: 600;
   transition: 0.3s ease-in-out;
 }
 .btn:hover {
-  background-color: rgb(22 163 74 / var(--tw-bg-opacity, 1));
+  background-color: var(--color-primary-hover);
 }
 
 @media (max-width: 768px) {
@@ -97,7 +137,7 @@ label {
 /* Custom thin scrollbar */
 .scrollbar-thin-custom {
   scrollbar-width: thin; /* For Firefox */
-  scrollbar-color: #007acc #f0f0f0; /* thumb color track color */
+  scrollbar-color: var(--color-primary-muted) #f0f0f0; /* thumb color track color */
 }
 
 /* For Chrome, Edge, and Safari */
@@ -111,10 +151,40 @@ label {
 }
 
 .scrollbar-thin-custom::-webkit-scrollbar-thumb {
-  background-color: #007acc;
+  background-color: var(--color-primary-muted);
   border-radius: 8px;
 }
 
 mjx-math {
   white-space: normal !important;
+}
+
+/* AI dictionary keywords (utils/ai.highlightTermsInHtml) — clickable */
+.ai-term {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ai-term:hover { background: var(--color-primary-soft); border-radius: 4px; }
+/* On coloured (white-text) option buttons, keywords keep the button's text colour */
+[class*="text-white"] .ai-term { color: inherit; }
+[class*="text-white"] .ai-term:hover { background: rgb(255 255 255 / 0.15); }
+
+/* Mitos AI chat replies (utils/ai.formatAiReply) — readable spacing */
+.ai-reply { line-height: 1.65; }
+.ai-reply p { margin: 0 0 0.75rem; }
+.ai-reply p:last-child { margin-bottom: 0; }
+.ai-reply ul, .ai-reply ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.ai-reply ul { list-style: disc; }
+.ai-reply ol { list-style: decimal; }
+.ai-reply li { margin-bottom: 0.25rem; }
+.ai-reply strong { color: var(--color-primary); font-weight: 700; }
+.ai-reply .ai-takeaway {
+  background: var(--color-primary-soft);
+  border-left: 3px solid var(--color-primary);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
 }

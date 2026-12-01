@@ -74,43 +74,14 @@ export default function Subject() {
     }, 1000);
   };
 
+  // Subject colours are theme tokens (src/index.css, --color-bio11 …).
   const subjectStyles = {
-    "11th Biology": {
-      image: "/images/practice/11th-biology.svg",
-      bgColor: "bg-[#32CD32]",
-      buttonTextColor: "text-[#32CD32]",
-      spinnerColor: "#32CD32",
-    },
-    "11th Physics": {
-      image: "/images/practice/11th-physics.svg",
-      bgColor: "bg-[#B57170]",
-      buttonTextColor: "text-[#B57170]",
-      spinnerColor: "#B57170",
-    },
-    "11th Chemistry": {
-      image: "/images/practice/11th-chemistry.svg",
-      bgColor: "bg-[#E1AD01]",
-      buttonTextColor: "text-[#E1AD01]",
-      spinnerColor: "#E1AD01",
-    },
-    "12th Biology": {
-      image: "/images/practice/12th-biology.svg",
-      bgColor: "bg-[#00A86B]",
-      buttonTextColor: "text-[#00A86B]",
-      spinnerColor: "#00A86B",
-    },
-    "12th Physics": {
-      image: "/images/practice/12th-physics.svg",
-      bgColor: "bg-[#967969]",
-      buttonTextColor: "text-[#967969]",
-      spinnerColor: "#967969",
-    },
-    "12th Chemistry": {
-      image: "/images/practice/12th-chemistry.svg",
-      bgColor: "bg-[#CDC50A]",
-      buttonTextColor: "text-[#CDC50A]",
-      spinnerColor: "#CDC50A",
-    },
+    "11th Biology": { image: "/images/practice/11th-biology.svg", bgColor: "bg-bio11", buttonTextColor: "text-bio11", spinnerColor: "var(--color-bio11)" },
+    "11th Physics": { image: "/images/practice/11th-physics.svg", bgColor: "bg-phy11", buttonTextColor: "text-phy11", spinnerColor: "var(--color-phy11)" },
+    "11th Chemistry": { image: "/images/practice/11th-chemistry.svg", bgColor: "bg-chem11", buttonTextColor: "text-chem11", spinnerColor: "var(--color-chem11)" },
+    "12th Biology": { image: "/images/practice/12th-biology.svg", bgColor: "bg-bio12", buttonTextColor: "text-bio12", spinnerColor: "var(--color-bio12)" },
+    "12th Physics": { image: "/images/practice/12th-physics.svg", bgColor: "bg-phy12", buttonTextColor: "text-phy12", spinnerColor: "var(--color-phy12)" },
+    "12th Chemistry": { image: "/images/practice/12th-chemistry.svg", bgColor: "bg-chem12", buttonTextColor: "text-chem12", spinnerColor: "var(--color-chem12)" },
   };
 
   return (
@@ -130,7 +101,7 @@ export default function Subject() {
               <div className="subject-card-inner">
                 <div>
                   <h2>{subject.name}</h2>
-                  <p className="text-sm text-white" style={{color:'#fff'}}>{subject.chapterCount} Chapters</p>
+                  <p className="text-sm text-white">{subject.chapterCount} Chapters</p>
                 </div>
                 <div>
                   <img
@@ -164,14 +135,14 @@ export default function Subject() {
                         cy="12"
                         r="10"
                         stroke={
-                          subjectStyles[subject.name]?.spinnerColor || "#000"
+                          subjectStyles[subject.name]?.spinnerColor || "var(--color-ink)"
                         }
                         strokeWidth="4"
                       />
                       <path
                         className="opacity-75"
                         fill={
-                          subjectStyles[subject.name]?.spinnerColor || "#000"
+                          subjectStyles[subject.name]?.spinnerColor || "var(--color-ink)"
                         }
                         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                       />

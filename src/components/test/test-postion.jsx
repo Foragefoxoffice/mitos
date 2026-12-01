@@ -143,13 +143,13 @@ export default function Portion() {
       {!loading && !error && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 px-4">
           {/* Full Portion Card */}
-          <div className="bg-[#00A86B] text-white rounded-xl p-6 relative shadow-md flex flex-col justify-between">
+          <div className="bg-bio12 text-white rounded-xl p-6 relative shadow-md flex flex-col justify-between">
             <div className="portion-card-inner">
               <div>
                 <h2 className="md:text-2xl text-2xl font-semibold mb-1">
                   Full Portion
                 </h2>
-                <p className="text-md text-white mb-6" style={{ color: '#fff' }}>11th & 12th</p>
+                <p className="text-md text-white mb-6">11th & 12th</p>
               </div>
               <div>
                 <img
@@ -197,17 +197,13 @@ export default function Portion() {
           {filteredPortions.map((portion) => {
             const bgColor =
               portion.name === "11th"
-                ? "bg-[#B57170]"
-                : portion.name === "12th"
-                  ? "bg-[#CDC50A]"
-                  : "bg-[#CDC50A]";
+                ? "bg-phy11"
+                : "bg-chem12";
 
             const btnText =
               portion.name === "11th"
-                ? "text-[#B57170]"
-                : portion.name === "12th"
-                  ? "text-[#CDC50A]"
-                  : "text-[#CDC50A]";
+                ? "text-phy11"
+                : "text-chem12";
 
             return (
               <div
@@ -219,7 +215,7 @@ export default function Portion() {
                     <h2 className="md:text-2xl text-xl font-semibold mb-1">
                       {portion.name} Portion
                     </h2>
-                    <p className="text-md text-white mb-6" style={{ color: '#fff' }}>
+                    <p className="text-md text-white mb-6">
                       {portion.detailCount} Subjects
                     </p>
                   </div>

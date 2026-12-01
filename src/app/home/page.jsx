@@ -69,7 +69,7 @@ export default function LandingPage() {
       icon: FaInfinity,
       title: "Unlimited Test",
       desc: "Unlimited full-portion tests and unlimited customisable chapter tests.",
-      accent: "bg-sky-100 text-sky-600",
+      accent: "bg-primary-soft text-primary-muted",
     },
     {
       icon: FaClipboardList,
@@ -117,7 +117,7 @@ export default function LandingPage() {
           {/* Navigation Buttons */}
           <div className="flex items-center gap-3">
             <a
-              href="/pricing"
+              href="/plans"
               className="flex items-center gap-2 rounded-full border border-purple-600 text-[#6F3195] font-semibold px-5 py-3 bg-white hover:bg-purple-50 transition-all whitespace-nowrap"
             >
               Pricing
@@ -155,7 +155,7 @@ export default function LandingPage() {
       >
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-1/4 w-64 h-64 bg-purple-500 rounded-full mix-blend-screen filter blur-3xl"></div>
-          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-indigo-500 rounded-full mix-blend-screen filter blur-3xl"></div>
+          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-primary-muted rounded-full mix-blend-screen filter blur-3xl"></div>
         </div>
 
         <motion.div
@@ -195,7 +195,7 @@ export default function LandingPage() {
             <motion.a
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              href="/pricing"
+              href="/plans"
               className="bg-transparent border-2 border-white whitespace-nowrap md:whitespace-normal text-white px-8 py-4 text-lg rounded-full hover:bg-white hover:text-[#6F3195] font-medium flex items-center justify-center gap-2 shadow-lg transition-all"
             >
               View Pricing <FaArrowRight />
@@ -353,9 +353,9 @@ export default function LandingPage() {
               viewport={{ once: true }}
               className="relative hidden md:block"
             >
-              <div className="relative mx-auto w-64 h-[500px] bg-gradient-to-br from-purple-400 to-indigo-500 rounded-[3rem] p-3 shadow-2xl">
+              <div className="relative mx-auto w-64 h-[500px] bg-gradient-to-br from-purple-400 to-primary-muted rounded-[3rem] p-3 shadow-2xl">
                 <div className="w-full h-full bg-white rounded-[2.5rem] overflow-hidden">
-                  <div className="bg-gradient-to-br from-purple-600 to-indigo-700 h-full flex items-center justify-center">
+                  <div className="bg-gradient-to-br from-purple-600 to-primary h-full flex items-center justify-center">
                     <img
                       src="/images/logo/logo1.png"
                       alt="Mitos App"
@@ -579,7 +579,7 @@ export default function LandingPage() {
               </div>
               <p className="italic mb-6 text-gray-700">"{t.text}"</p>
               <div className="flex items-center">
-                <div className="bg-indigo-100 text-indigo-800 w-12 h-12 rounded-full flex items-center justify-center font-bold mr-4">
+                <div className="bg-primary-soft text-primary w-12 h-12 rounded-full flex items-center justify-center font-bold mr-4">
                   {t.name.charAt(0)}
                 </div>
                 <div>
@@ -656,7 +656,7 @@ export default function LandingPage() {
       <section className="px-6 py-10 md:py-20 md:px-20 bg-[#6D3093] text-white text-center relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-1/4 w-64 h-64 bg-purple-500 rounded-full mix-blend-screen filter blur-3xl"></div>
-          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-indigo-500 rounded-full mix-blend-screen filter blur-3xl"></div>
+          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-primary-muted rounded-full mix-blend-screen filter blur-3xl"></div>
         </div>
 
         <div className="relative z-10 max-w-3xl mx-auto">
