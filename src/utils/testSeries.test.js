@@ -114,3 +114,19 @@ describe("validateShipping", () => {
       .toEqual(["address", "city", "name", "phone", "pincode"]);
   });
 });
+
+import { couponTotals } from "./testSeries";
+describe("couponTotals", () => {
+  it("no coupon → pay full price", () => {
+    expect(couponTotals(499, null)).toEqual({ price: 499, discount: 0, pay: 499 });
+  });
+  it("subtracts the coupon discount", () => {
+    expect(couponTotals(499, { discountAmount: 100 })).toEqual({ price: 499, discount: 100, pay: 399 });
+  });
+  it("never discounts below zero", () => {
+    expect(couponTotals(99, { discountAmount: 500 })).toEqual({ price: 99, discount: 99, pay: 0 });
+  });
+  it("handles string prices", () => {
+    expect(couponTotals("299", { discountAmount: "50" }).pay).toBe(249);
+  });
+});

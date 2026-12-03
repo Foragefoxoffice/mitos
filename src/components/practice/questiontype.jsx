@@ -8,6 +8,8 @@ import {
 import { useSelectedQuestionTypes } from "../../contexts/SelectedQuestionTypesContext";
 import PremiumPopup from "../PremiumPopup";
 import CommonLoader from "../commonLoader";
+import KeyInfo from "../KeyInfo";
+import { FiArrowRight, FiCheck, FiLock } from "react-icons/fi";
 
 // Special question types that should appear at the end
 const SPECIAL_BOTTOM_ORDER = [
@@ -95,6 +97,7 @@ export default function QuestiontypePage() {
   const [error, setError] = useState(null);
   const [selectAll, setSelectAll] = useState(false);
   const [showPopup, setShowPopup] = useState(false);
+  const [typeCounts, setTypeCounts] = useState({}); // questionTypeId → questions in this chapter
 
   // clear selections when chapter changes
   useEffect(() => {
@@ -117,6 +120,10 @@ export default function QuestiontypePage() {
         if (!Array.isArray(questionsData)) {
           throw new Error("Invalid questions data format");
         }
+
+        const counts = {};
+        questionsData.forEach((q) => { counts[q.questionTypeId] = (counts[q.questionTypeId] || 0) + 1; });
+        setTypeCounts(counts);
 
         const questionTypeIdsInChapter = [
           ...new Set(questionsData.map((q) => q.questionTypeId)),
@@ -239,117 +246,96 @@ export default function QuestiontypePage() {
 
   const startTest = () => {
     if (selectedQuestionTypes.length > 0) {
-      // 👇 route updated to dashboard practice
       navigate(`/user/practice`, { state: { source: "types" } });
-    } else {
-      alert("Please select at least one question type.");
     }
   };
 
   const noMatches =
     !loading && !error && filteredQuestionTypes.length === 0 && searchTerm?.trim();
 
+  const restricted = isRestrictedUser();
+  const allowedCount = filteredQuestionTypes.filter((t) => !restricted || !t.isPremium).length;
+
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-xl md:text-2xl font-bold text-ink mb-4">
-          Attempt by Question Type
-        </h1>
+    <div className="p-4 pb-28">
+      <KeyInfo>
+        Avoid mistakes in unfamiliar NEET formats. Tap any term or ask <b className="font-semibold">Mitos AI</b> for instant help.
+      </KeyInfo>
+      {/* Same layout as "Attempt by Topic" (components/practice/topics.jsx) */}
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <h1 className="text-xl md:text-2xl font-bold text-ink">Attempt by Question Type</h1>
+        {!loading && !error && filteredQuestionTypes.length > 0 && !restricted && (
+          <button type="button" onClick={handleSelectAll}
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+              selectAll ? "bg-primary border-primary text-white" : "bg-surface border-line text-ink hover:border-primary/50"}`}>
+            <span className={`w-4 h-4 rounded flex items-center justify-center border ${selectAll ? "bg-white border-white text-primary" : "border-line"}`}>
+              {selectAll && <FiCheck size={12} />}
+            </span>
+            All types ({filteredQuestionTypes.length})
+          </button>
+        )}
       </div>
 
       {loading && <CommonLoader />}
-      {error && <p className="text-center pt-10 text-red-500">{error}</p>}
+      {error && <p className="text-center pt-10 text-red-600">{error}</p>}
 
-      {!loading && !error && (
-        <>
-          {noMatches ? (
-            <p className="text-center pt-10">No types match your search.</p>
-          ) : filteredQuestionTypes.length > 0 ? (
-            <>
-              <div className="topic_cards space-y-3">
-                {!isRestrictedUser() && (
-                  <div className="topic_card attemtpt-checkbox">
-                    <input
-                      type="checkbox"
-                      id="selectAll"
-                      checked={selectAll}
-                      onChange={handleSelectAll}
-                      className="appearance-none rounded-full border border-primary
-                                 checked:bg-primary checked:border-primary
-                                 relative cursor-pointer
-                                 after:content-['✓'] after:text-white after:text-xl
-                                 after:absolute after:top-1/2 after:left-1/2
-                                 after:-translate-x-1/2 after:-translate-y-[57%]
-                                 after:hidden checked:after:block"
-                    />
-                    <label htmlFor="selectAll" className="cursor-pointer text-lg ml-2">
-                      Select All ({filteredQuestionTypes.length} Types)
-                    </label>
+      {!loading && !error && noMatches && (
+        <p className="text-center pt-10 text-ink-muted">No types match your search.</p>
+      )}
+      {!loading && !error && !noMatches && filteredQuestionTypes.length === 0 && (
+        <p className="text-center pt-10 text-ink-muted">No question types available for this chapter.</p>
+      )}
+
+      {!loading && !error && !noMatches && filteredQuestionTypes.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredQuestionTypes.map((type) => {
+            const locked = restricted && type.isPremium;
+            const selected = selectedQuestionTypes.includes(type.id);
+            const count = typeCounts[type.id];
+            return (
+              <div key={type.id}
+                role="checkbox" aria-checked={selected} tabIndex={0}
+                onClick={() => handleCheckboxChange(type)}
+                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); handleCheckboxChange(type); } }}
+                className={`group rounded-xl border p-4 flex items-start gap-3 cursor-pointer transition shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  selected ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-primary/40 hover:shadow-md"
+                } ${locked ? "opacity-70" : ""}`}>
+                <span className={`mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition ${
+                  selected ? "bg-primary border-primary text-white" : "border-line bg-surface group-hover:border-primary/60"}`}>
+                  {selected ? <FiCheck size={13} /> : locked ? <FiLock size={11} className="text-ink-muted" /> : null}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink leading-snug">{type.name}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {count != null && <span className="text-xs text-ink-muted">{count} questions</span>}
+                    {locked && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5">
+                        <FiLock size={11} /> Premium
+                      </span>
+                    )}
                   </div>
-                )}
-
-                {filteredQuestionTypes.map((type) => {
-                  const restricted = isRestrictedUser();
-                  const isLocked = restricted && type.isPremium;
-                  return (
-                    <div
-                      key={type.id}
-                      className={`topic_card flex items-center space-x-2 ${isLocked ? "opacity-50 cursor-not-allowed" : ""
-                        }`}
-                      onClick={() => {
-                        if (isLocked) setShowPopup(true);
-                      }}
-                    >
-                      <label
-                        style={{ width: 30 }}
-                        className="inline-flex items-center cursor-pointer attemtpt-checkbox"
-                      >
-                        <input
-                          type="checkbox"
-                          id={`questionType-${type.id}`}
-                          checked={selectedQuestionTypes.includes(type.id)}
-                          disabled={isLocked}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            handleCheckboxChange(type);
-                          }}
-                          className="appearance-none rounded-full border border-primary
-                                     checked:bg-primary checked:border-primary
-                                     relative cursor-pointer
-                                     after:content-['✓'] after:text-white after:text-xl
-                                     after:absolute after:top-1/2 after:left-1/2
-                                     after:-translate-x-1/2 after:-translate-y-[57%]
-                                     after:hidden checked:after:block"
-                        />
-                      </label>
-
-                      <label
-                        htmlFor={`questionType-${type.id}`}
-                        className="cursor-pointer text-lg"
-                      >
-                        {type.name}
-                        {isLocked && (
-                          <span className="text-red-500 ml-2">🔒 Locked</span>
-                        )}
-                      </label>
-                    </div>
-                  );
-                })}
+                </div>
               </div>
+            );
+          })}
+        </div>
+      )}
 
-              <button
-                className="mx-auto mt-14 btn text-white px-4 py-2 rounded"
-                onClick={startTest}
-              >
-                Lets Practice
-              </button>
-            </>
-          ) : (
-            <p className="text-center pt-10">
-              No question types available for this chapter.
+      {/* Sticky practice bar — same as the topics screen */}
+      {!loading && !error && filteredQuestionTypes.length > 0 && (
+        <div className="sticky bottom-4 mt-6 z-10">
+          <div className="mx-auto max-w-xl rounded-2xl bg-surface border border-line shadow-lg px-4 py-3 flex items-center gap-3">
+            <p className="text-sm text-ink flex-1 min-w-0">
+              {selectedQuestionTypes.length
+                ? <><span className="font-bold">{selectedQuestionTypes.length}</span> of {allowedCount} types selected</>
+                : <span className="text-ink-muted">Select question types to practise</span>}
             </p>
-          )}
-        </>
+            <button type="button" onClick={startTest} disabled={!selectedQuestionTypes.length}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5">
+              Let's Practice <FiArrowRight />
+            </button>
+          </div>
+        </div>
       )}
 
       {showPopup && <PremiumPopup onClose={() => setShowPopup(false)} />}

@@ -5,6 +5,8 @@ import { PageHeader, Badge, StateView, Button } from "../../../components/ui";
 import { fetchTSPackages, fetchTSTests, fetchTSResults, fetchTSRanks, fetchTSBundle } from "../../../utils/api";
 import { packageStatus, testStatus, assetUrl } from "../../../utils/testSeries";
 import BuyModal from "./BuyModal";
+import VideoModal from "../../../components/VideoModal";
+import { openVideo } from "../../../utils/youtube";
 import PhysicalCopyModal from "./PhysicalCopyModal";
 import InstructionsModal from "./InstructionsModal";
 
@@ -22,6 +24,7 @@ export default function PackageTestsPage() {
   const [bundle, setBundle] = useState(null);
   const [error, setError] = useState(null);
   const [buyOpen, setBuyOpen] = useState(false);
+  const [video, setVideo] = useState(null); // lecture / solution video playing in-app
   const [physicalOpen, setPhysicalOpen] = useState(false);
   const [instructions, setInstructions] = useState(null); // { test, isRetake }
   const autoOpened = useRef(false);
@@ -118,8 +121,8 @@ export default function PackageTestsPage() {
             const count = test.totalQuestions || test._count?.questions || 0;
             const links = [
               !locked && test.notesUrl && { href: assetUrl(test.notesUrl), icon: <FiFileText />, label: "Notes" },
-              !locked && test.materialVideoUrl && { href: test.materialVideoUrl, icon: <FiVideo />, label: "Lecture" },
-              completed && test.videoUrl && { href: test.videoUrl, icon: <FiPlayCircle />, label: "Solution" },
+              !locked && test.materialVideoUrl && { href: test.materialVideoUrl, icon: <FiVideo />, label: "Lecture", video: true },
+              completed && test.videoUrl && { href: test.videoUrl, icon: <FiPlayCircle />, label: "Solution", video: true },
             ].filter(Boolean);
 
             return (
@@ -178,6 +181,7 @@ export default function PackageTestsPage() {
                     <div className="flex flex-wrap gap-2">
                       {links.map((l) => (
                         <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer"
+                          onClick={l.video ? (e) => { e.preventDefault(); openVideo(l.href, `${test.name} — ${l.label}`, setVideo); } : undefined}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-accent bg-accent/10 hover:bg-accent/20 rounded-full px-2.5 py-1">
                           {l.icon} {l.label}
                         </a>
@@ -210,6 +214,7 @@ export default function PackageTestsPage() {
         </div>
       )}
 
+      <VideoModal video={video} onClose={() => setVideo(null)} />
       <BuyModal open={buyOpen} onClose={() => setBuyOpen(false)} pkg={pkg} bundle={bundle} onPurchased={load} />
       <PhysicalCopyModal open={physicalOpen} pkg={pkg} onClose={() => setPhysicalOpen(false)} onPurchased={load} />
       <InstructionsModal

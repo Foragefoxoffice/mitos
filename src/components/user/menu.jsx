@@ -15,6 +15,8 @@ import {
   FiClipboard,
   FiXCircle,
   FiMessageCircle,
+  FiBookOpen,
+  FiEdit3,
 } from "react-icons/fi";
 import { getMe } from "../../utils/api";
 import { MdQuiz } from "react-icons/md";
@@ -28,12 +30,21 @@ const navItems = [
         title: "Home",
         icon: <FiHome size={18} />,
         href: "/user/dashboard",
+        exact: true, // Practice / Test have their own items now
         allowedRoles: ["guest", "user", "admin"],
       },
       {
-        title: "Free Materials",
-        icon: <FiAward size={18} />,
-        href: "/user/free-materials",
+        title: "Practice",
+        icon: <FiBookOpen size={18} />,
+        href: "/user/dashboard/practice/subjects",
+        match: "/user/dashboard/practice",
+        allowedRoles: ["guest", "user", "admin"],
+      },
+      {
+        title: "Test",
+        icon: <FiEdit3 size={18} />,
+        href: "/user/dashboard/test/portions",
+        match: "/user/dashboard/test/",
         allowedRoles: ["guest", "user", "admin"],
       },
       {
@@ -47,6 +58,12 @@ const navItems = [
         icon: <FiMessageCircle size={18} />,
         href: "/user/dashboard?ai=1",
         allowedRoles: ["user", "admin"],
+      },
+      {
+        title: "Free Materials",
+        icon: <FiAward size={18} />,
+        href: "/user/free-materials",
+        allowedRoles: ["guest", "user", "admin"],
       },
       {
         title: "Error Book",
@@ -150,8 +167,14 @@ const Menu = () => {
     setIsMobileMenuOpen((prev) => !prev);
   };
 
-  const isActive = (href) =>
-    location.pathname === href || location.pathname.startsWith(`${href}/`);
+  // item.match: path prefix for items whose link is a sub-page (Practice →
+  // /user/dashboard/practice/...); item.exact: only that exact path (Home).
+  const isActive = (href, item = {}) => {
+    const path = location.pathname;
+    if (item.match) return path.startsWith(item.match);
+    if (item.exact) return path === href || path === `${href}/`;
+    return path === href || path.startsWith(`${href}/`);
+  };
 
   return (
     <>
@@ -197,7 +220,8 @@ const Menu = () => {
                   // If registered (not premium/trial), only allow 'Home' and 'Free Materials'
                   if (!isPremiumOrTrial && userRole !== 'guest') {
                     // Test Series is its own product (free first test) — open to every logged-in student
-                    const alwaysOpen = ["/user/dashboard", "/user/free-materials", "/user/test-series"];
+                    // Practice / Test: same as the Home tabs (free questions open, premium ones gated inside)
+                    const alwaysOpen = ["/user/dashboard", "/user/dashboard/practice/subjects", "/user/dashboard/test/portions", "/user/free-materials", "/user/test-series"];
                     if (!alwaysOpen.includes(item.href)) {
                       isAllowed = false;
                     }
@@ -212,16 +236,16 @@ const Menu = () => {
                       }}
                       className={`flex items-center gap-3 py-3 px-3 mb-2 rounded-xl group
                         transition-colors duration-200
-                        ${isActive(item.href)
+                        ${isActive(item.href, item)
                           ? "bg-white font-bold"
                           : "hover:bg-white/10"
                         }
                       `}
                     >
-                      <span className={isActive(item.href) ? "text-primary" : "text-white/85 group-hover:text-white"}>
+                      <span className={isActive(item.href, item) ? "text-primary" : "text-white/85 group-hover:text-white"}>
                         {item.icon}
                       </span>
-                      <span className={isActive(item.href) ? "text-primary font-bold" : "text-white/85 group-hover:text-white"}>
+                      <span className={isActive(item.href, item) ? "text-primary font-bold" : "text-white/85 group-hover:text-white"}>
                         {item.title}
                       </span>
                     </a>
@@ -230,7 +254,7 @@ const Menu = () => {
                       key={item.title}
                       onClick={handlePremiumClick}
                       className={`w-full navbutton flex justify-baseline gap-2 items-center py-3 mb-2 px-3 rounded-xl group
-                        transition-colors duration-200 ${isActive(item.href)
+                        transition-colors duration-200 ${isActive(item.href, item)
                           ? "bg-white text-primary"
                           : "text-white hover:bg-white/10"
                         } 

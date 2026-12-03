@@ -164,3 +164,12 @@ export function validateShipping(s = {}) {
   if (!/^\d{6}$/.test(String(s.pincode || "").trim())) e.pincode = "Valid 6-digit pincode required";
   return e;
 }
+
+/** Test-series payment summary with an applied test-series coupon
+ * (`coupon` = /coupons/validate response or null). Same maths as the app's
+ * TestSeriesPaymentScreen: discount capped at the price. */
+export function couponTotals(price, coupon) {
+  const p = Math.max(0, Number(price) || 0);
+  const discount = Math.min(Math.max(0, Number(coupon?.discountAmount) || 0), p);
+  return { price: p, discount, pay: p - discount };
+}

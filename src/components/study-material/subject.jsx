@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { fetchSubjects, fetchChapter } from "@/utils/api";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import CommonLoader from "../commonLoader";
+import KeyInfo from "../KeyInfo";
 
 export default function MeterialsSubject() {
   const [subjects, setSubjects] = useState([]);
@@ -90,6 +91,7 @@ export default function MeterialsSubject() {
 
   return (
     <div className="p-4">
+      <KeyInfo>NCERT-aligned notes with exam-focused explanations</KeyInfo>
       {loading && <CommonLoader />}
       {error && <p className="text-red-500 text-center">{error}</p>}
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { FiAlertTriangle, FiBookOpen, FiChevronRight, FiLayers } from "react-icons/fi";
 import { PageHeader, Badge, StateView, Button } from "../../../components/ui";
 import { fetchTSPackages, fetchTSBundle } from "../../../utils/api";
-import { packageStatus, checkoutUrl } from "../../../utils/testSeries";
+import { packageStatus } from "../../../utils/testSeries";
+import TSPayModal from "./TSPayModal";
 import { formatINR } from "../../../utils/cart";
 import DailyChallengeCard from "./DailyChallengeCard";
 
@@ -23,6 +24,7 @@ export default function PackagesPage({ embedded = false }) {
   const [packages, setPackages] = useState(null);
   const [bundle, setBundle] = useState(null);
   const [error, setError] = useState(null);
+  const [bundleOpen, setBundleOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -75,10 +77,10 @@ export default function PackagesPage({ embedded = false }) {
               </p>
             </div>
           </div>
-          <Link to={checkoutUrl({ bundle: true })}
+          <button type="button" onClick={() => setBundleOpen(true)}
             className="rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold px-5 py-2.5">
             Get the bundle
-          </Link>
+          </button>
         </div>
       )}
 
@@ -133,6 +135,7 @@ export default function PackagesPage({ embedded = false }) {
           })}
         </div>
       )}
+      <TSPayModal open={bundleOpen} bundle={bundle} onClose={() => setBundleOpen(false)} onPurchased={load} />
     </div>
   );
 }

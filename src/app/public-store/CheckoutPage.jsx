@@ -6,8 +6,9 @@ import useRazorpayCheckout from "./useRazorpayCheckout";
 import OrderSummary from "./components/OrderSummary";
 import ContactFields from "./components/ContactFields";
 import CouponField from "./components/CouponField";
+import AddOnPicker from "./components/AddOnPicker";
 import { PageLoading, PageError } from "./components/PageState";
-import { cartFromQuery, describeCart, normalizeIndianMobile, isValidEmail, formatINR } from "../../utils/cart";
+import { cartFromQuery, describeCart, normalizeIndianMobile, isValidEmail, formatINR, addOnsFromItems, toggleAddOn } from "../../utils/cart";
 import { createCheckoutOrder, verifyCheckoutPayment, validateCheckoutCoupon } from "../../utils/publicApi";
 
 function readStoredUser() {
@@ -27,7 +28,7 @@ function readIsLoggedIn() {
 }
 
 export default function CheckoutPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { catalog, loading: catalogLoading, error: catalogError } = useCatalog();
   const { open } = useRazorpayCheckout();
@@ -39,6 +40,19 @@ export default function CheckoutPage() {
   const cart = useMemo(() => cartFromQuery(searchParams, catalog), [searchParams, catalog]);
   const lines = useMemo(() => describeCart(cart.items, catalog), [cart.items, catalog]);
   const hasPlan = cart.items.some((i) => i.type === "PLAN");
+  const addOns = useMemo(() => addOnsFromItems(cart.items), [cart.items]);
+
+  // Add / remove a test-series add-on. The URL is the cart (refresh-safe).
+  const onToggleAddOn = (choice) => {
+    const next = toggleAddOn(addOns, choice);
+    const params = new URLSearchParams(searchParams);
+    params.delete("bundle");
+    params.delete("package");
+    params.delete("coupon"); // already applied (or not) — don't re-auto-apply
+    if (next.bundle) params.set("bundle", "1");
+    else if (next.packageIds.length) params.set("package", next.packageIds.join(","));
+    setSearchParams(params, { replace: true });
+  };
 
   const [phone, setPhone] = useState(storedPhone || "");
   const [email, setEmail] = useState(storedUser?.email || "");
@@ -64,10 +78,6 @@ export default function CheckoutPage() {
   const applyCoupon = async (rawCode) => {
     const code = (rawCode || "").trim().toUpperCase();
     if (!code) return;
-    if (!hasPlan) {
-      setCouponError("Coupons apply to NEET plans only");
-      return;
-    }
     setCouponLoading(true);
     setCouponError("");
     try {
@@ -91,6 +101,33 @@ export default function CheckoutPage() {
     }
   };
 
+  // Cart changed after a coupon was applied → re-price it against the new
+  // total (percentage coupons scale with the order), like the app does.
+  const itemsKey = JSON.stringify(cart.items);
+  const lastPricedKey = useRef(null);
+  useEffect(() => {
+    if (!appliedCoupon) { lastPricedKey.current = itemsKey; return; }
+    if (lastPricedKey.current === null || lastPricedKey.current === itemsKey) { lastPricedKey.current = itemsKey; return; }
+    lastPricedKey.current = itemsKey;
+    if (!cart.items.length) return;
+    let cancelled = false;
+    setCouponLoading(true);
+    validateCheckoutCoupon({ code: appliedCoupon, items: cart.items, ...(normalizeIndianMobile(phone) ? { phone: normalizeIndianMobile(phone) } : {}) })
+      .then((data) => {
+        if (cancelled) return;
+        setQuote({ originalAmount: data.originalAmount, discountAmount: data.discountAmount, finalAmount: data.finalAmount });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setAppliedCoupon(null);
+        setQuote(null);
+        setCouponError(err?.response?.data?.message || "Coupon no longer applies to this order");
+      })
+      .finally(() => { if (!cancelled) setCouponLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsKey, appliedCoupon]);
+
   const removeCoupon = () => {
     setAppliedCoupon(null);
     setQuote(null);
@@ -98,16 +135,16 @@ export default function CheckoutPage() {
     setCouponError("");
   };
 
-  // ?coupon= is auto-applied once, after the catalog has loaded and the
-  // cart has a plan (coupons only apply to the plan line).
+  // ?coupon= is auto-applied once, after the catalog has loaded (plan carts
+  // take NEET-plan coupons, test-series-only carts take test-series coupons).
   useEffect(() => {
     if (autoAppliedRef.current) return;
     if (catalogLoading || !catalog) return;
-    if (!cart.coupon || !hasPlan) return;
+    if (!cart.coupon || !cart.items.length) return;
     autoAppliedRef.current = true;
     applyCoupon(cart.coupon);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, catalogLoading, cart.coupon, hasPlan]);
+  }, [catalog, catalogLoading, cart.coupon, cart.items.length]);
 
   const validate = () => {
     const next = {};
@@ -256,6 +293,16 @@ export default function CheckoutPage() {
           </section>
 
           {hasPlan && (
+            <section>
+              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-1">Add test series</h2>
+              <p className="text-sm text-ink-muted mb-3">Optional — your coupon applies to the whole order.</p>
+              <AddOnPicker catalog={catalog} addOns={addOns} onToggle={onToggleAddOn} disabled={paying || couponLoading} />
+            </section>
+          )}
+
+          {/* Plan in cart → NEET-plan coupons; test-series-only cart →
+              test-series coupons (the backend decides from the cart). */}
+          {lines.length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">Coupon</h2>
               <CouponField

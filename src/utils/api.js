@@ -730,7 +730,15 @@ export const fetchQuestionsByIds = async (ids) => (await API.post("/questions/by
 // { counts: { [chapterId]: students who completed a topic in it } }
 export const fetchSubjectChapterCounts = async (subjectId) => (await API.get(`/topic-progress/subject/${subjectId}`)).data;
 // Logged-in test-series payment (app flow) — used for the printed copy (PHYSICAL)
-export const createTSPackageOrder = async (packageId, purchaseType = "ETEST") =>
-  (await API.post("/test-series/payment/create-order", { packageId, purchaseType })).data;
+export const createTSPackageOrder = async (packageId, purchaseType = "ETEST", coupon) =>
+  (await API.post("/test-series/payment/create-order", { packageId, purchaseType, ...(coupon ? { coupon } : {}) })).data;
+// All test series bundle (logged-in, app flow). Coupon = test-series coupon code.
+export const createTSBundleOrder = async (purchaseType = "ETEST", coupon) =>
+  (await API.post("/test-series/bundle/payment/create-order", { purchaseType, ...(coupon ? { coupon } : {}) })).data;
+export const verifyTSBundlePayment = async (body) =>
+  (await API.post("/test-series/bundle/payment/verify", body, { timeout: 60000 })).data;
+// Test-series-only coupon check (admin "Applies To: Test Series"). Premium coupons are rejected.
+export const validateTSCoupon = async (code, price) =>
+  (await API.post("/coupons/validate", { code, planPrice: price, scope: "TEST_SERIES" })).data;
 export const verifyTSPackagePayment = async (body) =>
   (await API.post("/test-series/payment/verify", body, { timeout: 60000 })).data;

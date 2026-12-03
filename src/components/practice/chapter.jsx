@@ -9,7 +9,8 @@ import {
 } from "@/utils/api";
 import axios from "axios";
 import CommonLoader from "../commonLoader";
-import { FiInfo, FiThumbsUp } from "react-icons/fi";
+import { FiThumbsUp } from "react-icons/fi";
+import KeyInfo from "../KeyInfo";
 
 export default function Chapter() {
   const { searchTerm } = useOutletContext();
@@ -397,17 +398,9 @@ export default function Chapter() {
 
   return (
     <div className="p-4 inside_practice">
-      <div className="mb-4">
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-primary-soft p-3 md:p-4">
-          <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary">
-            <FiInfo className="h-5 w-5 text-white" />
-          </div>
-          <p className="text-sm md:text-base text-primary">
-            <span className="font-semibold">Key Info:</span> Each information in
-            NCERT is framed in <span className="font-semibold">10+ different question types</span>.
-          </p>
-        </div>
-      </div>
+      <KeyInfo>
+        Each NCERT concept is framed in <b className="font-semibold">10+ question types</b>. Tap any term or ask <b className="font-semibold">Mitos AI</b> for instant 24×7 help while you practice.
+      </KeyInfo>
 
       {loading && <CommonLoader />}
       {error && <p className="text-center pt-10">{error}</p>}

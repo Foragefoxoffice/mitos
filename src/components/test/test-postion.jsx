@@ -5,6 +5,7 @@ import { fetchPortions, fetchSubjectsByPortions } from "../../utils/api";
 import { TestContext } from "../../contexts/TestContext";
 import PremiumPopup from "../PremiumPopup";
 import CommonLoader from "../commonLoader";
+import KeyInfo from "../KeyInfo";
 
 export default function Portion() {
   const [portions, setPortions] = useState([]);
@@ -137,6 +138,9 @@ export default function Portion() {
 
   return (
     <div className="py-6">
+      <KeyInfo className="mb-4 px-4">
+        Evaluate your NEET readiness with structured tests — tap any term or ask <b className="font-semibold">Mitos AI</b> for help along the way
+      </KeyInfo>
       {loading && <CommonLoader />}
       {error && <p className="text-red-500 text-center">{error}</p>}
 

@@ -14,7 +14,7 @@ import QuestionAiBar from "@/components/ai/QuestionAiBar";
 import TermExplanationModal from "@/components/ai/TermExplanationModal";
 import { useAiDictionaryTerms, termClickHandler } from "@/components/ai/useAiDictionaryTerms";
 import { useQuestionTranslation } from "@/components/ai/useQuestionTranslation";
-import { highlightTermsInHtml } from "@/utils/ai";
+import { highlightTermsInHtml, SIMILAR_QUESTION_PROMPT } from "@/utils/ai";
 
 // Helper component to render HTML with MathJax support
 const HtmlWithMath = ({ html }) => {
@@ -53,7 +53,7 @@ export const TestQuestion = ({
     aiOn ? question?.id : null, aiSource, language
   );
   const { isPremium } = useSubscription() || {};
-  const [aiChatOpen, setAiChatOpen] = useState(false);
+  const [aiChat, setAiChat] = useState(null); // { initialPrompt } while the chat panel is open
   const [aiPremiumPopup, setAiPremiumPopup] = useState(false);
   const onTermClick = termClickHandler({ isPremium, openTerm, onPremiumBlocked: () => setAiPremiumPopup(true) });
   const tr = (text, field) => (langOn && translation && translation[field] ? translation[field] : text);
@@ -191,7 +191,8 @@ export const TestQuestion = ({
 
       {langOn && (
         <QuestionAiBar className="mb-3" language={language} onLanguage={setLanguage} translating={translating}
-          onAskAi={aiOn ? () => setAiChatOpen(true) : undefined} />
+          onAskAi={aiOn ? () => setAiChat({ initialPrompt: null }) : undefined}
+          onSimilar={aiOn ? () => setAiChat({ initialPrompt: SIMILAR_QUESTION_PROMPT }) : undefined} />
       )}
       <div className="mb-4 question_option qution_text" onClick={aiOn ? onTermClick : undefined}>
         <HtmlWithMath html={aiOn ? highlightTermsInHtml(tr(question.question, "question"), terms) : tr(question.question, "question")} />
@@ -248,7 +249,8 @@ export const TestQuestion = ({
       )}
       {aiOn && (
         <>
-          <AiChatPanel open={aiChatOpen} onClose={() => setAiChatOpen(false)} question={question} hasAnswered sourceType={aiSource} />
+          <AiChatPanel open={!!aiChat} onClose={() => setAiChat(null)} question={question} hasAnswered sourceType={aiSource}
+            initialPrompt={aiChat?.initialPrompt || null} />
           <TermExplanationModal open={!!selectedTerm} term={selectedTerm} explanation={explanation}
             loading={loadingExplanation} onClose={closeTerm} />
           {aiPremiumPopup && <PremiumPopup onClose={() => setAiPremiumPopup(false)} />}

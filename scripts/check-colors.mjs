@@ -85,6 +85,7 @@ export const CHART_ALLOWLIST = [
   { file: "src/utils/chartColors.js", hex: "*", reason: "recharts/SVG data colours (series, status, subjects) — the one hex module" },
   { file: "src/app/public-store/CheckoutPage.jsx", hex: "#35095E", reason: "Razorpay checkout widget theme needs a hex (= --color-primary)" },
   { file: "src/app/user/test-series/PhysicalCopyModal.jsx", hex: "#35095E", reason: "Razorpay checkout widget theme needs a hex (= --color-primary)" },
+  { file: "src/app/user/test-series/TSPayModal.jsx", hex: "#35095E", reason: "Razorpay checkout widget theme needs a hex (= --color-primary)" },
 ];
 
 const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;

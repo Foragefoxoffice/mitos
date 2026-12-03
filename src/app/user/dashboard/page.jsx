@@ -1,5 +1,5 @@
 // Dashboard.js
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { TbBulb } from "react-icons/tb";
 import { LuNotebookPen } from "react-icons/lu";
@@ -263,17 +263,38 @@ export default function Dashboard() {
   const atTabRoot = ["/user/dashboard", ...Object.values(tabDetails).map((t) => t.path)]
     .includes(location.pathname.replace(/\/+$/, ""));
 
+  // New screen inside Home → start at the top, tab bar first.
+  const rootRef = useRef(null);
+  useEffect(() => {
+    let el = rootRef.current?.parentElement;
+    while (el && el !== document.body) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) { el.scrollTo({ top: 0 }); break; }
+      el = el.parentElement;
+    }
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   return (
-    <div className="pt-6">
-      {/* Home banners (admin "HOME" section) — dashboard only */}
-      <BannerComponent section="HOME" />
-      {/* Today's test-series challenge (logged-in students; hidden when none) */}
-      <DailyChallengeCard className="mb-6" />
-      {/* General AI chat (logged-in students) */}
-      <AskAiCard className="mb-6" />
-      {/* Unfinished practice session saved in this browser */}
-      <ContinuePracticeCard className="mb-6" />
-      <TrialBanner className="mb-6" />
+    <div className="pt-6" ref={rootRef}>
+      {/* Home cards only on Home / a tab's first screen. Once the student
+          goes inside (chapters, topics…) only the tab bar stays on top. */}
+      {atTabRoot && (
+        <>
+          {/* Home banners (admin "HOME" section) — dashboard only */}
+          <BannerComponent section="HOME" />
+          {/* Today's test-series challenge (logged-in students; hidden when none) */}
+          <DailyChallengeCard className="mb-6" />
+          {/* Ask AI + Continue practice side by side on wide screens; Ask AI
+              takes the full row when there is no practice to resume.
+              minmax(0,1fr): long text must not push the page wider. */}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] mb-6 lg:[&>*:only-child]:col-span-2">
+            <div className="min-w-0"><AskAiCard className="h-full" /></div>
+            <ContinuePracticeCard className="h-full min-w-0" />
+          </div>
+          <TrialBanner className="mb-6" />
+        </>
+      )}
       <ImprovementPlanPopup />
       {/* ✅ Profile completion modal */}
       <ProfileCompletionModal

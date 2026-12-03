@@ -1,9 +1,11 @@
 import { Outlet, NavLink, Link } from "react-router-dom";
 import { useMemo } from "react";
 
+// Plans / Test Series as switchable tabs (pill segmented control, same look
+// as the dashboard tabs) so it's obvious the two pages can be switched.
 const navLinkClass = ({ isActive }) =>
-  `text-sm font-medium transition-colors ${
-    isActive ? "text-primary" : "text-ink-muted hover:text-primary"
+  `px-4 sm:px-6 py-2 rounded-full text-sm sm:text-base font-semibold whitespace-nowrap transition-colors ${
+    isActive ? "bg-primary text-white shadow-sm" : "text-primary hover:bg-white"
   }`;
 
 export default function StoreLayout() {
@@ -28,7 +30,7 @@ export default function StoreLayout() {
             />
           </Link>
 
-          <nav className="flex items-center gap-6">
+          <nav className="inline-flex items-center gap-1 rounded-full bg-primary-soft p-1" aria-label="Store sections">
             <NavLink to="/plans" className={navLinkClass}>
               Plans
             </NavLink>

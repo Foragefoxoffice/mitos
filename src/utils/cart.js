@@ -65,15 +65,17 @@ export function cartFromQuery(searchParams, catalog) {
       }
     }
   } else if (packageParam) {
+    // package=5 or package=5,6,7 (several add-ons, like the app's upsell)
     if (catalog) {
-      const pkg = (catalog.packages || []).find(
-        (p) => String(p.id) === String(packageParam)
-      );
-      if (pkg) {
-        items.push({ type: "TS_PACKAGE", packageId: pkg.id });
-      } else {
-        problems.push("That test series package isn't available right now.");
-      }
+      const ids = [...new Set(packageParam.split(",").map((x) => x.trim()).filter(Boolean))];
+      ids.forEach((id) => {
+        const pkg = (catalog.packages || []).find((p) => String(p.id) === id);
+        if (pkg) {
+          items.push({ type: "TS_PACKAGE", packageId: pkg.id });
+        } else {
+          problems.push("That test series package isn't available right now.");
+        }
+      });
     }
   }
 
@@ -125,13 +127,14 @@ export function describeCart(items, catalog) {
 }
 
 /** Builds a /checkout link carrying the cart selection + optional coupon. */
-export function checkoutUrl({ plan, packageId, bundle, coupon } = {}) {
+export function checkoutUrl({ plan, packageId, packageIds, bundle, coupon } = {}) {
   const params = new URLSearchParams();
   if (plan) params.set("plan", plan);
+  const ids = packageIds?.length ? packageIds : packageId ? [packageId] : [];
   if (bundle) {
     params.set("bundle", "1");
-  } else if (packageId) {
-    params.set("package", String(packageId));
+  } else if (ids.length) {
+    params.set("package", ids.join(","));
   }
   if (coupon) params.set("coupon", coupon);
   const qs = params.toString();
@@ -148,4 +151,20 @@ export function formatDate(date) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Test-series add-ons in a cart: { bundle, packageIds }. */
+export function addOnsFromItems(items = []) {
+  return {
+    bundle: items.some((i) => i.type === "TS_BUNDLE"),
+    packageIds: items.filter((i) => i.type === "TS_PACKAGE").map((i) => i.packageId),
+  };
+}
+
+/** Toggle one add-on choice ("bundle" or a package id). Bundle and single
+ * packages are exclusive — same as the app's TestSeriesUpsellScreen. */
+export function toggleAddOn({ bundle = false, packageIds = [] } = {}, choice) {
+  if (choice === "bundle") return { bundle: !bundle, packageIds: [] };
+  const has = packageIds.includes(choice);
+  return { bundle: false, packageIds: has ? packageIds.filter((id) => id !== choice) : [...packageIds, choice] };
 }

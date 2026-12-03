@@ -1179,6 +1179,7 @@ export default function TestPage() {
                 getUniqueSubjects={getUniqueSubjects}
                 subjectFilter={subjectFilter}
                 onShowAnswers={showAnswer}
+                onSubmit={showSubmitConfirmationPopup}
                 current={currentQuestionIndex}
               />
             </div>

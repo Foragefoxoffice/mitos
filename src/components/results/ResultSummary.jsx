@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import VideoModal from "../VideoModal";
+import { openVideo } from "../../utils/youtube";
 import { FiCheck, FiX, FiMinus, FiTarget, FiClock, FiChevronDown, FiPlayCircle } from "react-icons/fi";
 import { Button } from "../ui";
 
@@ -110,6 +112,7 @@ export default function ResultSummary({
   asModal = false,
 }) {
   const [showTypes, setShowTypes] = useState(false);
+  const [video, setVideo] = useState(null); // solution video playing in-app
   const [allChapters, setAllChapters] = useState(false);
 
   // Popup mode: the page behind must not scroll — only the popup's middle does.
@@ -127,6 +130,7 @@ export default function ResultSummary({
     <div className="flex flex-col sm:flex-row flex-wrap gap-2">
       {videoUrl && (
         <a href={videoUrl} target="_blank" rel="noopener noreferrer"
+          onClick={(e) => { e.preventDefault(); openVideo(videoUrl, "Solution video", setVideo); }}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface text-primary font-semibold px-4 py-2.5 hover:bg-primary-soft">
           <FiPlayCircle /> Solution video
         </a>
@@ -258,10 +262,12 @@ export default function ResultSummary({
     </div>
   );
 
-  if (!asModal) return body;
+  const player = <VideoModal video={video} onClose={() => setVideo(null)} />;
+  if (!asModal) return <>{body}{player}</>;
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Your result">
       {body}
+      {player}
     </div>
   );
 }

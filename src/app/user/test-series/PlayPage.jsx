@@ -286,7 +286,8 @@ export default function PlayPage() {
       <div className="min-h-screen bg-page px-4 py-10">
         <StateView kind="empty" title="This test is locked" message="Buy the test series to take this test."
           action={<Button onClick={() => navigate("/user/test-series")}>Back to test series</Button>} />
-        <BuyModal open={!!locked.pkg && !buyDismissed} onClose={() => setBuyDismissed(true)} pkg={locked.pkg} bundle={locked.bundle} />
+        <BuyModal open={!!locked.pkg && !buyDismissed} onClose={() => setBuyDismissed(true)} pkg={locked.pkg} bundle={locked.bundle}
+          onPurchased={() => { setBuyDismissed(true); load(); }} />
       </div>
     );
   }
@@ -358,6 +359,7 @@ export default function PlayPage() {
             getUniqueSubjects={subjects}
             subjectFilter={subjectFilter}
             onShowAnswers={false}
+            onSubmit={() => setConfirmSubmit(true)}
             current={index}
           />
         </div>

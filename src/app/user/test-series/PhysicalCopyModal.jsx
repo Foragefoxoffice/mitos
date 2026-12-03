@@ -5,6 +5,8 @@ import { createTSPackageOrder, verifyTSPackagePayment } from "../../../utils/api
 import { validateShipping } from "../../../utils/testSeries";
 import { formatINR } from "../../../utils/cart";
 import useRazorpayCheckout from "../../public-store/useRazorpayCheckout";
+import useTSCoupon from "./useTSCoupon";
+import CouponSummary from "./CouponSummary";
 
 const FIELDS = [
   { k: "name", label: "Full name", auto: "name" },
@@ -24,10 +26,11 @@ export default function PhysicalCopyModal({ open, onClose, pkg, onPurchased }) {
   const [msg, setMsg] = useState(null);
   const [done, setDone] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const c = useTSCoupon(pkg?.physicalPrice); // test-series coupon, same as the app
   if (!pkg) return null;
 
   const set = (k) => (e) => setShip((s) => ({ ...s, [k]: e.target.value }));
-  const close = () => { if (!busy) { setMsg(null); onClose(); } };
+  const close = () => { if (!busy) { setMsg(null); c.remove(); onClose(); } };
 
   const pay = async () => {
     const errs = validateShipping(ship);
@@ -36,7 +39,7 @@ export default function PhysicalCopyModal({ open, onClose, pkg, onPurchased }) {
     setBusy(true);
     setMsg(null);
     try {
-      const order = await createTSPackageOrder(pkg.id, "PHYSICAL");
+      const order = await createTSPackageOrder(pkg.id, "PHYSICAL", c.appliedCode || undefined);
       const shippingDetails = Object.fromEntries(Object.entries(ship).map(([k, v]) => [k, v.trim()]));
       await openRazorpay({
         key: order.key,
@@ -78,7 +81,7 @@ export default function PhysicalCopyModal({ open, onClose, pkg, onPurchased }) {
     <Modal open={open} onClose={close} size="md" title={done ? "Order placed" : "Printed copy + e-test"}
       footer={done ? <Button onClick={close}>Done</Button> : <>
         <Button variant="secondary" onClick={close} disabled={busy}>Cancel</Button>
-        <Button onClick={pay} loading={busy} disabled={!agreed}>Pay {formatINR(pkg.physicalPrice)}</Button>
+        <Button onClick={pay} loading={busy} disabled={!agreed || c.loading}>Pay {formatINR(c.totals.pay)}</Button>
       </>}>
       {done ? (
         <div className="text-center py-4">
@@ -111,6 +114,7 @@ export default function PhysicalCopyModal({ open, onClose, pkg, onPurchased }) {
               </Field>
             ))}
           </div>
+          <CouponSummary c={c} disabled={busy} />
           <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-primary shrink-0" />
             <span>I agree to the{" "}

@@ -1,5 +1,7 @@
 // src/pages/FreeMaterialsMedia.jsx
 import React, { useEffect, useState } from "react";
+import VideoModal from "../../components/VideoModal";
+import { openVideo } from "../../utils/youtube";
 import { fetchFreeMaterialsByChapter } from "../../utils/api";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import {
@@ -20,6 +22,7 @@ const FreeMaterialsMedia = () => {
 
     const [materials, setMaterials] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [video, setVideo] = useState(null); // plays in-app
 
     const loadMaterials = async () => {
         try {
@@ -51,7 +54,7 @@ const FreeMaterialsMedia = () => {
 
         // Video handling
         if (item.type === "VIDEO" || item.videoUrl) {
-            window.open(fileUrl, "_blank");
+            openVideo(fileUrl, item.title || item.name || "Video", setVideo);
             return;
         }
     };
@@ -133,6 +136,7 @@ const FreeMaterialsMedia = () => {
                     </div>
                 )}
             </div>
+            <VideoModal video={video} onClose={() => setVideo(null)} />
         </div>
     );
 };

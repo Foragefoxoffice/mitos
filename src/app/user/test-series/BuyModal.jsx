@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import PhysicalCopyModal from "./PhysicalCopyModal";
+import TSPayModal from "./TSPayModal";
 import { FiLock } from "react-icons/fi";
 import { Modal, Button } from "../../../components/ui";
-import { checkoutUrl } from "../../../utils/testSeries";
 import { formatINR } from "../../../utils/cart";
 
-// "Unlock this test" — sends the student to the existing store checkout
-// (e-test), or the printed copy + e-test via PhysicalCopyModal.
+// "Unlock this test" — e-test for this package or the bundle (TSPayModal,
+// with a test-series coupon box like the app), or printed copy + e-test.
 export default function BuyModal({ open, onClose, pkg, bundle, onPurchased }) {
   const [physicalOpen, setPhysicalOpen] = useState(false);
+  const [payFor, setPayFor] = useState(null); // "package" | "bundle"
   if (!pkg) return null;
   const hasPhysical = Number(pkg.physicalPrice) > 0;
   const showMrp = pkg.mrp && Number(pkg.mrp) > Number(pkg.price);
@@ -27,10 +27,10 @@ export default function BuyModal({ open, onClose, pkg, bundle, onPurchased }) {
         <p className="text-xs text-ink-muted mt-2">E-test access{hasPhysical ? " — or get the printed copy delivered too." : "."}</p>
       </div>
       <div className="mt-5 space-y-2">
-        <Link to={checkoutUrl({ packageId: pkg.id })} onClick={onClose}
+        <button type="button" onClick={() => setPayFor("package")}
           className="flex items-center justify-center w-full rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold py-3">
           Buy this package
-        </Link>
+        </button>
         {hasPhysical && (
           <button type="button" onClick={() => setPhysicalOpen(true)}
             className="flex items-center justify-center w-full rounded-xl border border-primary text-primary font-semibold py-3 hover:bg-primary-soft">
@@ -38,13 +38,16 @@ export default function BuyModal({ open, onClose, pkg, bundle, onPurchased }) {
           </button>
         )}
         {bundle && (
-          <Link to={checkoutUrl({ bundle: true })} onClick={onClose}
+          <button type="button" onClick={() => setPayFor("bundle")}
             className="flex items-center justify-center w-full rounded-xl border border-line text-primary font-semibold py-3 hover:bg-primary-soft">
             Get all test series ({formatINR(bundle.price)})
-          </Link>
+          </button>
         )}
         <Button variant="ghost" fullWidth onClick={onClose}>Not now</Button>
       </div>
+      <TSPayModal open={!!payFor} pkg={payFor === "package" ? pkg : null} bundle={bundle}
+        onClose={() => setPayFor(null)}
+        onPurchased={() => { onPurchased?.(); }} />
       <PhysicalCopyModal open={physicalOpen} pkg={pkg}
         onClose={() => setPhysicalOpen(false)}
         onPurchased={() => { onPurchased?.(); }} />

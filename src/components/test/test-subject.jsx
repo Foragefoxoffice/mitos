@@ -8,7 +8,7 @@ import { TestContext } from "../../contexts/TestContext";
 import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { FaAngleDown } from "react-icons/fa6";
 import CommonLoader from "../commonLoader";
-import { FiInfo } from "react-icons/fi";
+import KeyInfo from "../KeyInfo";
 
 export default function TestSubject() {
     const [subjects, setSubjects] = useState([]);
@@ -126,22 +126,24 @@ export default function TestSubject() {
             .filter(Boolean);
     }, [subjects, searchTerm]);
 
-    // 📌 Keep expanded subject valid after search filter
+    // 📌 Keep expanded subject valid when the SEARCH changes the list. Runs
+    // only on list changes (not on open/close) — it used to also run when the
+    // student closed a section, see nothing open, and re-open it at once.
+    // A section the student closed (null) stays closed.
     useEffect(() => {
-        if (!filteredSubjects.length) {
-            setExpandedSubjectId(null);
-            return;
-        }
-        const stillVisible = filteredSubjects.some(
-            (s) => s.id === expandedSubjectId && s.chapters.length > 0
-        );
-        if (!stillVisible) {
-            const firstWithChapters = filteredSubjects.find(
-                (s) => s.chapters.length > 0
+        setExpandedSubjectId((current) => {
+            if (!filteredSubjects.length) return null;
+            // Closed by the student: stay closed, unless they are searching
+            // (then show the first match so results aren't hidden).
+            if (current === null && !searchTerm?.trim()) return null;
+            const stillVisible = filteredSubjects.some(
+                (s) => s.id === current && s.chapters.length > 0
             );
-            setExpandedSubjectId(firstWithChapters ? firstWithChapters.id : null);
-        }
-    }, [filteredSubjects, expandedSubjectId]);
+            if (current !== null && stillVisible) return current;
+            const firstWithChapters = filteredSubjects.find((s) => s.chapters.length > 0);
+            return firstWithChapters ? firstWithChapters.id : null;
+        });
+    }, [filteredSubjects, searchTerm]);
 
     // 📌 Start Test
     const handleStart = () => {
@@ -180,18 +182,10 @@ export default function TestSubject() {
     return (
         <div className="py-6 relative">
             {/* Info Box */}
-            <div className="mb-4">
-                <div className="flex items-center gap-3 rounded-xl border border-line bg-primary-soft p-3 md:p-4">
-                    <div className="mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary">
-                        <FiInfo className="h-5 w-5 text-white" />
-                    </div>
-                    <p className="text-sm md:text-base text-primary">
-                        <span className="font-semibold">Key Info:</span> Each NCERT detail
-                        is framed in{" "}
-                        <span className="font-semibold">10+ different question types</span>.
-                    </p>
-                </div>
-            </div>
+            <KeyInfo>
+                Each NCERT detail is framed in <b className="font-semibold">10+</b> question types.{" "}
+                <b className="font-semibold">AI Dictionary</b> and <b className="font-semibold">Ask AI</b> are also available while you take your test.
+            </KeyInfo>
 
             {loading && <CommonLoader />}
             {error && <p className="text-red-500 text-center">{error}</p>}

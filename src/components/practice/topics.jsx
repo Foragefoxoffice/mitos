@@ -9,6 +9,7 @@ import { useSelectedTopics } from "../../contexts/SelectedTopicsContext";
 import axios from "axios";
 import PremiumPopup from "../PremiumPopup";
 import CommonLoader from "../commonLoader";
+import KeyInfo from "../KeyInfo";
 
 // Special topics → always last
 const SPECIAL_BOTTOM_ORDER = [
@@ -279,6 +280,9 @@ export default function TopicsPage() {
 
   return (
     <div className="p-4 pb-28">
+      <KeyInfo>
+        NEET repeats concepts in different question formats - practice all to avoid surprises. Tap any term or ask <b className="font-semibold">Mitos AI</b> for instant help.
+      </KeyInfo>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-bold text-ink">Attempt by Topic</h1>

@@ -719,7 +719,7 @@ export default function PracticePage() {
                     onLanguage={setLanguage}
                     translating={translating}
                     onAskAi={() => setAiChat({ initialPrompt: null })}
-                    onSimilar={cqAnswered ? () => setAiChat({ initialPrompt: SIMILAR_QUESTION_PROMPT }) : null}
+                    onSimilar={() => setAiChat({ initialPrompt: SIMILAR_QUESTION_PROMPT })}
                   />
 
                   <div className="question-content" onClick={onTermClick}>

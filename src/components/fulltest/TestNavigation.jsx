@@ -14,6 +14,9 @@ export const TestNavigation = ({
   getUniqueSubjects = [],
   subjectFilter,
   onShowAnswers,
+  // Live test: on the very last question (All Subjects view) the button
+  // becomes "Submit" and opens the same confirm popup as the top Submit.
+  onSubmit,
 }) => {
   // Get current subject position in the predefined order
   const subjectOrder = ["Physics", "Chemistry", "Biology"]; // Add all your subjects in order
@@ -33,7 +36,16 @@ export const TestNavigation = ({
   let nextButtonText = "Next";
   let nextAction = handleNext;
 
-  if (isLastQuestion) {
+  // "All Subjects" view: the last question is the end of the test — there is
+  // no next subject (the old check picked subjects[0] here → "Next: Physics").
+  const atTestEnd = isLastQuestion && !subjectFilter;
+
+  if (atTestEnd) {
+    if (onSubmit && onShowAnswers === false) {
+      nextButtonText = "Submit";
+      nextAction = onSubmit;
+    }
+  } else if (isLastQuestion) {
     if (hasNextSubject) {
       nextButtonText = `Next: ${sortedSubjects[currentSubjectIndex + 1].name}`;
     } else if (subjectFilter) {
@@ -44,7 +56,7 @@ export const TestNavigation = ({
   // Disable next button only when at absolute end
   const disableNextButton =
     filteredQuestions.length === 0 ||
-    (isLastQuestion && !hasNextSubject && !subjectFilter);
+    (atTestEnd && nextAction !== onSubmit);
 
   return (
     <div className="nav_btns grid lg:flex lg:flex-wrap lg:flex-row flex-row-reverse gap-0 justify-around items-center mb-4">

@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchSubjects, fetchChapter } from "@/utils/api";
 import CommonLoader from "../commonLoader";
+import KeyInfo from "../KeyInfo";
 
 export default function Subject() {
   const [subjects, setSubjects] = useState([]);
@@ -86,6 +87,9 @@ export default function Subject() {
 
   return (
     <div className="p-4">
+      <KeyInfo>
+        Practice from <b className="font-semibold">50000+ NCERT Line by line questions</b>. Tap any term or ask <b className="font-semibold">Mitos AI</b> for instant 24×7 help while you practice.
+      </KeyInfo>
       {loading && <CommonLoader />}
       {error && <p className="text-red-500 text-center">{error}</p>}
 

@@ -7,6 +7,8 @@ import {
   checkoutUrl,
   formatINR,
   formatDate,
+  addOnsFromItems,
+  toggleAddOn,
 } from "./cart";
 
 const catalog = {
@@ -16,6 +18,7 @@ const catalog = {
   ],
   packages: [
     { id: 5, title: "Physics Booster", price: 499, mrp: 799, testCount: 20 },
+    { id: 6, title: "Chemistry Booster", price: 399, mrp: 699, testCount: 15 },
   ],
   bundle: { price: 1499, mrp: 2999, title: "All Access Bundle", label: "Best value" },
   features: [],
@@ -147,5 +150,42 @@ describe("formatDate", () => {
   it("returns '' for an invalid date", () => {
     expect(formatDate("not-a-date")).toBe("");
     expect(formatDate(null)).toBe("");
+  });
+});
+
+describe("multiple test-series add-ons (app upsell parity)", () => {
+  it("reads several packages from package=5,6", () => {
+    const { items, problems } = cartFromQuery(new URLSearchParams("plan=NEET_2027&package=5,6"), catalog);
+    expect(items).toEqual([
+      { type: "PLAN", priceId: 11 },
+      { type: "TS_PACKAGE", packageId: 5 },
+      { type: "TS_PACKAGE", packageId: 6 },
+    ]);
+    expect(problems).toEqual([]);
+  });
+  it("keeps valid packages and reports an unknown one", () => {
+    const { items, problems } = cartFromQuery(new URLSearchParams("package=5,999"), catalog);
+    expect(items).toEqual([{ type: "TS_PACKAGE", packageId: 5 }]);
+    expect(problems).toHaveLength(1);
+  });
+  it("builds a url with several packages that round-trips", () => {
+    const url = checkoutUrl({ plan: "NEET_2027", packageIds: [5, 6] });
+    const { items } = cartFromQuery(new URLSearchParams(url.split("?")[1]), catalog);
+    expect(items.filter((i) => i.type === "TS_PACKAGE").map((i) => i.packageId)).toEqual([5, 6]);
+  });
+  it("addOnsFromItems reads bundle / packages from cart items", () => {
+    expect(addOnsFromItems([{ type: "PLAN", priceId: 1 }, { type: "TS_PACKAGE", packageId: 5 }]))
+      .toEqual({ bundle: false, packageIds: [5] });
+    expect(addOnsFromItems([{ type: "TS_BUNDLE" }])).toEqual({ bundle: true, packageIds: [] });
+  });
+  it("toggleAddOn: bundle and single packages are exclusive", () => {
+    const none = { bundle: false, packageIds: [] };
+    const one = toggleAddOn(none, 5);
+    expect(one).toEqual({ bundle: false, packageIds: [5] });
+    expect(toggleAddOn(one, 6)).toEqual({ bundle: false, packageIds: [5, 6] });
+    expect(toggleAddOn(one, 5)).toEqual(none);
+    expect(toggleAddOn(one, "bundle")).toEqual({ bundle: true, packageIds: [] });
+    expect(toggleAddOn({ bundle: true, packageIds: [] }, 5)).toEqual({ bundle: false, packageIds: [5] });
+    expect(toggleAddOn({ bundle: true, packageIds: [] }, "bundle")).toEqual(none);
   });
 });
